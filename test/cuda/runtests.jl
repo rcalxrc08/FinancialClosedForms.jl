@@ -19,14 +19,17 @@ CUDA.allowscalar(false)
     models = ("bs" => x -> BlackScholesProcess(x[1]), "slnm" => x -> ShiftedProcess(LogNormalMixture((x[1], x[2], x[3]), (x[4], x[5])), x[6]))
     x0s = ("bs" => [0.2], "slnm" => [0.2, 0.25, 0.3, 0.2, 0.3, -0.1])
     @testset "$name" for ((name, model), (_, x0)) in zip(models, x0s)
+        # the mode of the method decides where the prices are: CudaMode keeps device strikes there and moves host strikes
+        # there; the default SerialMode brings device strikes to the host
+        cuda = AnalyticMethod(; mode = FinancialMonteCarlo.CudaMode())
         on_host = pricer(model(x0), und, zr, AnalyticMethod(), host)
-        on_device = pricer(model(x0), und, zr, AnalyticMethod(), device)
+        on_device = pricer(model(x0), und, zr, cuda, device)
         @test on_device isa CuVector{Float64}
         @test Array(on_device) ≈ on_host rtol = 1e-12
-        # CudaMode moves host strikes to the device
-        @test Array(pricer(model(x0), und, zr, AnalyticMethod(; mode = FinancialMonteCarlo.CudaMode()), host)) ≈ on_host rtol = 1e-12
+        @test Array(pricer(model(x0), und, zr, cuda, host)) ≈ on_host rtol = 1e-12
+        @test pricer(model(x0), und, zr, AnalyticMethod(), device) ≈ on_host rtol = 1e-12
         f_host(x) = sum(pricer(model(x), und, zr, AnalyticMethod(), host))
-        f_device(x) = sum(pricer(model(x), und, zr, AnalyticMethod(), device))
+        f_device(x) = sum(pricer(model(x), und, zr, cuda, device))
         reference = ForwardDiff.gradient(f_host, x0)
         @test Zygote.gradient(f_device, x0)[1] ≈ reference rtol = 1e-10
         # Mooncake through the stateless rule of FinancialClosedFormsCUDAMooncakeExt

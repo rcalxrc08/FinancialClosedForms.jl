@@ -18,4 +18,5 @@ Reactant check, with their tests and a benchmark suite. FinancialCalibrator depe
 ## Known problems
 
 - No documentation site yet (README only).
-- The GPU tests (`test/cuda/`) run by hand only.
+- The GPU tests (`test/cuda/`) run by hand only: 12/12 on 2026-12-08 (MX150, CUDA 6.5, Julia 1.13.4), Zygote and the
+  Mooncake rule on the device equal to ForwardDiff on the host.
