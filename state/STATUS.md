@@ -5,6 +5,9 @@ an agent reads first._ Updated: 2026-12-08
 
 ## Current focus
 
+0.1.1 (2026-12-08): `strike_pricer`, the price of one maturity as a function of the strike (the `PriceAs` that `pricer`
+broadcasts), for FinancialCalibrator's scalar-loop loss on the host (FinancialCalibrator#44).
+
 0.1.0 (2026-12-08): the closed forms moved from FinancialCalibrator 0.4.7 (`src/02_pricing/analytic/`, its #19, D-001):
 `AnalyticMethod`, Black and Scholes, `LogNormalMixture` and the shifted models, the Mooncake rule on CUDA and the
 Reactant check, with their tests and a benchmark suite. FinancialCalibrator depends on it from its next release.
