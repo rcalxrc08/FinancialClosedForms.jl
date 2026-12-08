@@ -9,7 +9,9 @@ const MODELS = ("BlackScholes" => (x -> BlackScholesProcess(x[1]), [0.2]), "LogN
 const SIZES = (1, 100, 1000)
 const NUMBER_TYPES = (Float64, Float32)
 
-smile(::Type{F}, n) where {F} = (K = collect(range(F(60), F(160); length = n)); FinancialMonteCarlo.EuropeanOptionSmile(one(F), K, K .>= 100))
+# n strikes from 60 to 160 (one strike: at the money)
+strikes(::Type{F}, n) where {F} = n == 1 ? [F(100)] : collect(range(F(60), F(160); length = n))
+smile(::Type{F}, n) where {F} = (K = strikes(F, n); FinancialMonteCarlo.EuropeanOptionSmile(one(F), K, K .>= 100))
 underlying(::Type{F}) where {F} = FinancialMonteCarlo.Underlying(F(100), F(0.02))
 prices(model, und, zr, opt) = pricer(model, und, zr, AnalyticMethod(), opt)
 

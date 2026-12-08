@@ -38,7 +38,7 @@ println(io, "## FinancialClosedForms.jl benchmarks\n")
 println(io, "Median times (allocations). Julia $(VERSION), $(Sys.cpu_info()[1].model).\n")
 println(io, "### Prices of a smile\n")
 sizes = collect(SIZES)
-println(io, "| Model | Type | ", join(("$n strikes" for n in sizes), " | "), " |")
+println(io, "| Model | Type | ", join((n == 1 ? "1 strike" : "$n strikes" for n in sizes), " | "), " |")
 println(io, "|:--|:--|", repeat("--:|", length(sizes)))
 for name in [first.(MODELS)...; "blsprice broadcast"], F in NUMBER_TYPES
     row = [cell(estimates["prices"][name][string(F)][n]) for n in sizes]
