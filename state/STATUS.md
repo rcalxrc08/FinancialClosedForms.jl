@@ -14,7 +14,7 @@ Reactant check, with their tests and a benchmark suite. FinancialCalibrator depe
 
 ## Open issues
 
-- #1 (moved from FinancialCalibrator#19), the roadmap: the models that admit a closed form (Merton's series, Kou,
+- #2 (continues #1, moved from FinancialCalibrator#19), the roadmap: the models that admit a closed form (Merton's series, Kou,
   Variance Gamma, Bachelier and normal mixtures, CEV, SABR/SVI parametrizations, Black and Scholes exotics), one PR
   each, checked against FinancialFFT or Monte Carlo.
 
