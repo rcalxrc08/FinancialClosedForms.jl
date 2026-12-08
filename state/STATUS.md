@@ -5,6 +5,8 @@ an agent reads first._ Updated: 2026-12-08
 
 ## Current focus
 
+0.1.2 (2026-12-08): compat FinancialMonteCarlo 0.10.1, 0.11; the tests pass against 0.11.0.
+
 Docs (2026-12-08): a Documenter site (home, models with a Breeden–Litzenberger check derived with Symbolics, adding a
 model, performance, API), deployed by `DeployPage.yml`; not linked from the author's website.
 
