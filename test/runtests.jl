@@ -110,6 +110,15 @@ const FCF = FinancialClosedForms
         @test Mooncake.value_and_gradient!!(cache, f, x0)[2][2] ≈ reference rtol = 1e-12
     end
 
+    @testset "strike_pricer: the prices of pricer, bit for bit" begin
+        strikes = [80.0, 100.0, 120.0]
+        smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, [false, true, true])
+        for model in (BlackScholesProcess(0.2), LogNormalMixture((0.2, 0.3), (0.4,)), ShiftedProcess(LogNormalMixture((0.2, 0.3), (0.4,)), -0.1))
+            price_of = @inferred FCF.strike_pricer(model, und, zr, T, Float64)
+            @test price_of.(strikes, smile.isCall) == pricer(model, und, zr, AnalyticMethod(), smile)
+        end
+    end
+
     @testset "a model without closed form" begin
         smile = FinancialMonteCarlo.EuropeanOptionSmile(T, [100.0], [true])
         @test_throws MethodError pricer(VarianceGammaProcess(0.2, -0.03, 0.16), und, zr, AnalyticMethod(), smile)

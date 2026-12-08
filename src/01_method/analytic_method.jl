@@ -41,14 +41,34 @@ flat-equivalent over the maturity of `opt`. The strikes of a smile go to the dev
 """
 function pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::AnalyticMethod, opt_::Union{FinancialMonteCarlo.EuropeanOption, FinancialMonteCarlo.EuropeanOptionSmile})
     opt = FinancialMonteCarlo.to_mode(opt_, FinancialMonteCarlo.execution_mode(method))
-    T = opt.T
+    price_of = strike_pricer(model, und, zero_rate, opt.T, eltype(opt.K))
+    return analytic_prices(prices_type(price_of), price_of.kernel, opt)
+end
+
+"""
+    strike_pricer(model, und, zero_rate, T, ::Type{K})
+
+The closed-form price of the European options of maturity `T` as a function of the strike: an isbits callable
+`(K, isCall) -> price`, everything that does not depend on the strike computed once. It is what `pricer` broadcasts over
+the strikes of a smile, for a caller that loops over strikes itself (FinancialCalibrator's loss on the host): the same
+prices, bit for bit.
+
+# Arguments
+- `model`: a model with a closed form.
+- `und`: the `Underlying`, spot and dividend curve.
+- `zero_rate`: the zero rate curve.
+- `T`: the maturity.
+- `K`: the number type of the strikes (it enters the type of the prices).
+"""
+function strike_pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, T, ::Type{K}) where {K}
     S0 = und.S0
     # the curves may integrate in a wider type than the model (e.g. Float64 for a Float32 model)
     FT = float(promote_type(typeof(S0), typeof(T)))
     r = FT(FinancialMonteCarlo.integral(zero_rate.r, T) / T)
     d = FT(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T) / T)
-    PT = float(promote_type(analytic_price_type(model), FT, eltype(opt.K)))
-    return analytic_prices(PT, analytic_kernel(model, S0, r, d, T), opt)
+    PT = float(promote_type(analytic_price_type(model), FT, K))
+    kernel = analytic_kernel(model, S0, r, d, T)
+    return PriceAs{PT, typeof(kernel)}(kernel)
 end
 
 # The prices have the type computed by `pricer`. The number of components of a mixture is in the type of the model
@@ -66,3 +86,4 @@ end
     return convert(promote_type(PT, typeof(price)), price)
 end
 analytic_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOptionSmile) where {PT} = PriceAs{PT, typeof(kernel)}(kernel).(opt.K, opt.isCall)
+prices_type(::PriceAs{PT}) where {PT} = PT
