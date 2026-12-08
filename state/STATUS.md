@@ -5,6 +5,9 @@ an agent reads first._ Updated: 2026-12-08
 
 ## Current focus
 
+Docs (2026-12-08): a Documenter site (home, models with a Breeden–Litzenberger check derived with Symbolics, adding a
+model, performance, API), deployed by `DeployPage.yml`; not linked from the author's website.
+
 0.1.1 (2026-12-08): `strike_pricer`, the price of one maturity as a function of the strike (the `PriceAs` that `pricer`
 broadcasts), for FinancialCalibrator's scalar-loop loss on the host (FinancialCalibrator#44).
 
@@ -20,6 +23,5 @@ Reactant check, with their tests and a benchmark suite. FinancialCalibrator depe
 
 ## Known problems
 
-- No documentation site yet (README only).
 - The GPU tests (`test/cuda/`) run by hand only: 12/12 on 2026-12-08 (MX150, CUDA 6.5, Julia 1.13.4), Zygote and the
   Mooncake rule on the device equal to ForwardDiff on the host.

@@ -9,6 +9,7 @@ _Which folder a task belongs to._ (Layer 1.)
 | AD rules on the device, Reactant | `ext/` | `ext/CONTEXT.md` |
 | tests | `test/` | `test/CONTEXT.md` |
 | timings | `benchmark/` | `benchmark/CONTEXT.md` |
+| the documentation site | `docs/` | `docs/CONTEXT.md` |
 
 Shared references: `references/mission.md`, `references/decisions.md`, `references/conventions.md`,
 `references/autodiff.md`, `references/pricing.md`, `references/workflows.md`.

@@ -14,7 +14,7 @@ task needs.
 |:--|:--|:--|
 | 0 | this file | identity, map, rules that hold everywhere |
 | 1 | `CONTEXT.md` | which stage or folder a task belongs to, shared references |
-| 2 | `src/0N_*/CONTEXT.md`, `ext/`, `test/`, `benchmark/` | a contract per stage: inputs, process, outputs, runtime checks |
+| 2 | `src/0N_*/CONTEXT.md`, `ext/`, `test/`, `benchmark/`, `docs/` | a contract per stage: inputs, process, outputs, runtime checks |
 | 3 | `references/*.md` | stable facts, decisions and measurements, loaded when a contract lists them |
 | 4 | `state/STATUS.md` | what is in flight: current focus, open issues, known problems |
 
@@ -24,7 +24,7 @@ for this project (`kaimon.toml` pins the Julia); each contract's Verify table li
 Map: `src/FinancialClosedForms.jl` includes `01_method` (`AnalyticMethod`, the generic `pricer`) → `02_models`
 (`analytic_price_type`, `analytic_kernel` and the kernel of each model: `black_scholes.jl`, `lognormal_mixture.jl`,
 `shifted.jl`); `ext/` the Mooncake rule on CUDA and the Reactant
-check; `test/` the suite (`test/cuda/` local GPU tests); `benchmark/` the BenchmarkTools suite.
+check; `test/` the suite (`test/cuda/` local GPU tests); `benchmark/` the BenchmarkTools suite; `docs/` the Documenter site (rcalxrc08.github.io/FinancialClosedForms.jl).
 
 Rules for every change (details in `references/conventions.md` and `references/autodiff.md`):
 
