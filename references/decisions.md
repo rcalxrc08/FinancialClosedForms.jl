@@ -1,0 +1,37 @@
+# Decisions
+
+_Why things are the way they are._ (Layer 3 reference: one entry per decision, never rewritten, only superseded.)
+
+## D-001 (2026-12-08, FinancialCalibrator#19) A package of its own for the closed forms
+
+- **Decision:** `AnalyticMethod`, its generic `pricer`, the mixture kernel and the models move from FinancialCalibrator
+  (`src/02_pricing/analytic/`) to this package, with the Mooncake rule on CUDA and the Reactant check. FinancialCalibrator
+  depends on it and re-exports `AnalyticMethod`. Registered in LocalRegistry, not in General.
+- **Why:** the closed forms are not specific to calibration: they are a method of the `pricer` interface, next to
+  FinancialFFT and VibratoMonteCarlo, and the numerical packages need exact references.
+- **Consequences:** the history of the moved files stays in FinancialCalibrator (up to its commit before the move); the
+  issue numbers cited in comments are FinancialCalibrator's (`FinancialCalibrator#39`, `#41`, ...).
+- **Status:** active
+
+## D-002 (inherited from FinancialCalibrator#39, #41) The kernel is straight code and an isbits callable
+
+- **Decision:** `LognormalMixtureKernel` holds every number that does not depend on the strike, each field with a type
+  parameter of its own; the sum over the components is unrolled by a `@generated` function into nested `muladd`s; the
+  call/put flag selects by `Bool *`, the region κ ≤ 0 by `ifelse` on finite values; `promote`, not `oftype`.
+- **Why:** a GPU broadcast captures an isbits callable; Zygote infers the pullback of straight code (an uninferred one made
+  the gradient 33 times slower) and rebuilds the callable with dual numbers on the device, which a field typed by
+  `NTuple{N, V}` cannot hold.
+- **Consequences:** Mooncake's CUDA broadcast refuses a callable with differentiable fields: its rule differentiates the
+  stateless `MixturePrice` instead (`ext/FinancialClosedFormsCUDAMooncakeExt.jl`).
+- **Status:** active
+
+## D-003 (2026-12-08) Black and Scholes calls `blsprice`, not the mixture kernel
+
+- **Decision:** `analytic_kernel(::BlackScholesProcess, ...)` is a `BlackScholesKernel` calling FinancialToolbox's
+  `blsprice`, with a stateless `BlackScholesPrice` for the Mooncake rule on the device. The shifted Black and Scholes
+  (displaced diffusion) stays on the mixture kernel.
+- **Why:** the mixture kernel solves a harder problem (a sum of components, the strikes below the shift); for one
+  unshifted lognormal the plain formula is the reference, with FinancialToolbox's own AD rules.
+- **Consequences:** the test of a mixture with equal volatilities and no shift against Black and Scholes now compares
+  two different code paths. A model with a plain FinancialToolbox formula gets a kernel of its own the same way.
+- **Status:** active

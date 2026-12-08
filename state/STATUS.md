@@ -1,0 +1,21 @@
+# Status
+
+_What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth, this file is the index
+an agent reads first._ Updated: 2026-12-08
+
+## Current focus
+
+0.1.0 (2026-12-08): the closed forms moved from FinancialCalibrator 0.4.7 (`src/02_pricing/analytic/`, its #19, D-001):
+`AnalyticMethod`, Black and Scholes, `LogNormalMixture` and the shifted models, the Mooncake rule on CUDA and the
+Reactant check, with their tests and a benchmark suite. FinancialCalibrator depends on it from its next release.
+
+## Open issues
+
+- #1 (moved from FinancialCalibrator#19), the roadmap: the models that admit a closed form (Merton's series, Kou,
+  Variance Gamma, Bachelier and normal mixtures, CEV, SABR/SVI parametrizations, Black and Scholes exotics), one PR
+  each, checked against FinancialFFT or Monte Carlo.
+
+## Known problems
+
+- No documentation site yet (README only).
+- The GPU tests (`test/cuda/`) run by hand only.

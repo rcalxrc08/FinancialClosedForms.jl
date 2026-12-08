@@ -1,0 +1,117 @@
+using Test
+using FinancialClosedForms
+using FinancialMonteCarlo
+using FinancialToolbox
+using ForwardDiff
+using Zygote
+using Mooncake
+using Aqua
+
+const FCF = FinancialClosedForms
+
+@testset "FinancialClosedForms" begin
+    @testset "Aqua" begin
+        Aqua.test_all(FinancialClosedForms)
+    end
+
+    S0, r, d, T = 100.0, 0.01, 0.03, 1.0
+    und = FinancialMonteCarlo.Underlying(S0, d)
+    zr = ZeroRate(r)
+
+    @testset "Black and Scholes" begin
+        σ = 0.2
+        bs = BlackScholesProcess(σ)
+        strikes = collect(40.0:10.0:250.0)
+        for isCall in (true, false)
+            smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, fill(isCall, length(strikes)))
+            @test (@inferred pricer(bs, und, zr, AnalyticMethod(), smile)) ≈ blsprice.(S0, strikes, r, T, σ, d, isCall) rtol = 1e-12
+        end
+        @test (@inferred pricer(bs, und, zr, AnalyticMethod(), FinancialMonteCarlo.EuropeanOption(T, 110.0))) ≈ blsprice(S0, 110.0, r, T, σ, d) rtol = 1e-12
+        # a shifted lognormal mixture with no shift and equal volatilities is Black and Scholes
+        smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, strikes .>= S0)
+        @test pricer(ShiftedProcess(LogNormalMixture((σ, σ), (0.3,)), 0.0), und, zr, AnalyticMethod(), smile) ≈ pricer(bs, und, zr, AnalyticMethod(), smile) rtol = 1e-12
+        # far out of the money, where 1 + erf cancels: the implied volatility is still recovered
+        far = FinancialMonteCarlo.EuropeanOptionSmile(T, [20.0, 400.0], [false, true])
+        prices = pricer(bs, und, zr, AnalyticMethod(), far)
+        @test all(prices .> 0)
+        @test blsimpv.(S0, [20.0, 400.0], r, T, prices, d, [false, true]) ≈ [σ, σ] rtol = 1e-6
+        # the kernel calls blsprice: its Zygote pullback is inferred and equal to ForwardDiff
+        for K in (80.0, 120.0), isCall in (true, false)
+            k = FCF.analytic_kernel(bs, S0, r, d, T)
+            price_of(k) = k(K, isCall)
+            @test !occursin("Any", string(only(Base.return_types(Zygote.pullback, Tuple{typeof(price_of), typeof(k)}))))
+            g = Zygote.gradient(price_of, k)[1]
+            fd = ForwardDiff.gradient(x -> FCF.BlackScholesKernel(x...)(K, isCall), [k.S0, k.r, k.d, k.T, k.σ])
+            @test [g.S0, g.r, g.d, g.T, g.σ] ≈ fd rtol = 1e-12
+        end
+        # Float32 in, Float32 out
+        und32 = FinancialMonteCarlo.Underlying(100.0f0, 0.03f0)
+        smile32 = FinancialMonteCarlo.EuropeanOptionSmile(1.0f0, Float32[90, 100, 110], [true, true, false])
+        @test pricer(BlackScholesProcess(0.2f0), und32, ZeroRate(0.01f0), AnalyticMethod(), smile32) isa Vector{Float32}
+    end
+
+    @testset "Shifted lognormal mixture" begin
+        strikes = [80.0, 100.0, 120.0]
+        model = ShiftedProcess(LogNormalMixture((0.2, 0.25), (0.5,)), -0.1)
+        calls = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, fill(true, 3))
+        puts = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, fill(false, 3))
+        pc = pricer(model, und, zr, AnalyticMethod(), calls)
+        pp = pricer(model, und, zr, AnalyticMethod(), puts)
+        @test all(pc .> 0)
+        @test issorted(pc, rev = true)  # call prices decrease in strike
+        # put-call parity
+        @test pc .- pp ≈ S0 * exp(-d * T) .- strikes .* exp(-r * T)
+        # a single option agrees with the smile
+        @test pricer(model, und, zr, AnalyticMethod(), FinancialMonteCarlo.EuropeanOption(T, 100.0)) ≈ pc[2]
+        # and with the mixture of Black and Scholes prices on the shifted spot and strike
+        shift = -0.1 * S0 * exp((r - d) * T)
+        mixture(K, isCall) = 0.5 * blsprice(1.1 * S0, K - shift, r, T, 0.2, d, isCall) + 0.5 * blsprice(1.1 * S0, K - shift, r, T, 0.25, d, isCall)
+        @test pc ≈ mixture.(strikes, true) rtol = 1e-12
+        @test pp ≈ mixture.(strikes, false) rtol = 1e-12
+        # a positive shift and a strike below it: the call is a forward, the put is worthless
+        up = ShiftedProcess(LogNormalMixture((0.2, 0.25), (0.5,)), 0.5)
+        low = FinancialMonteCarlo.EuropeanOptionSmile(T, [10.0, 10.0], [true, false])
+        @test pricer(up, und, zr, AnalyticMethod(), low) ≈ [S0 * exp(-d * T) - 10.0 * exp(-r * T), 0.0]
+        # a shift that leaves no mixture
+        @test_throws DomainError pricer(ShiftedProcess(LogNormalMixture((0.2, 0.25), (0.5,)), 1.0), und, zr, AnalyticMethod(), calls)
+        # the number of components is in the type of the model (tuples): the prices are inferred
+        @test (@inferred pricer(model, und, zr, AnalyticMethod(), calls)) == pc
+        @test (@inferred pricer(model, und, zr, AnalyticMethod(), FinancialMonteCarlo.EuropeanOption(T, 100.0))) ≈ pc[2]
+        # no shift: the mixture itself; one component: the displaced diffusion
+        mixture_model = LogNormalMixture((0.2, 0.25), (0.5,))
+        @test pricer(mixture_model, und, zr, AnalyticMethod(), calls) ≈ pricer(ShiftedProcess(mixture_model, 0.0), und, zr, AnalyticMethod(), calls) rtol = 1e-14
+        displaced = ShiftedProcess(BlackScholesProcess(0.2), -0.1)
+        @test pricer(displaced, und, zr, AnalyticMethod(), calls) ≈ pricer(ShiftedProcess(LogNormalMixture((0.2, 0.2), (0.5,)), -0.1), und, zr, AnalyticMethod(), calls) rtol = 1e-12
+        # FinancialMonteCarlo simulates the Brigo–Mercurio local volatility, whose European prices are these closed forms
+        sobol = MonteCarloConfiguration(2^14, 50; sampling = FinancialMonteCarlo.SobolMC())
+        @test pricer(model, und, zr, sobol, calls) ≈ pc atol = 0.05
+        # the kernel is straight code for Zygote (FinancialCalibrator#39): no branch, no tuple `map`, no `oftype`, so its
+        # pullback is inferred; the gradient against ForwardDiff, also where κ ≤ 0
+        for (m, K) in ((model, 100.0), (up, 10.0)), isCall in (true, false)
+            k = FCF.analytic_kernel(m, S0, r, d, T)
+            price_of(k) = k(K, isCall)
+            @test !occursin("Any", string(only(Base.return_types(Zygote.pullback, Tuple{typeof(price_of), typeof(k)}))))
+            g = Zygote.gradient(price_of, k)[1]
+            fd = ForwardDiff.gradient(x -> FCF.LognormalMixtureKernel(x[1], x[2], (x[3], x[4]), (x[5], x[6]), r, T)(K, isCall), [k.F, k.shift, k.σ..., k.w...])
+            @test [g.F, g.shift, g.σ..., g.w...] ≈ fd rtol = 1e-12
+        end
+    end
+
+    @testset "gradients of a smile: Zygote and Mooncake against ForwardDiff" begin
+        strikes = [80.0, 90.0, 100.0, 110.0, 120.0]
+        smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, strikes .>= S0)
+        weights = [1.0, 2.0, 3.0, 4.0, 5.0]
+        # x = [S0, η₁, η₂, λ₁, α, r]
+        f(x) = sum(weights .* pricer(ShiftedProcess(LogNormalMixture((x[2], x[3]), (x[4],)), x[5]), FinancialMonteCarlo.Underlying(x[1], d), ZeroRate(x[6]), AnalyticMethod(), smile))
+        x0 = [S0, 0.2, 0.3, 0.4, -0.1, r]
+        reference = ForwardDiff.gradient(f, x0)
+        @test Zygote.gradient(f, x0)[1] ≈ reference rtol = 1e-12
+        cache = Mooncake.prepare_gradient_cache(f, x0)
+        @test Mooncake.value_and_gradient!!(cache, f, x0)[2][2] ≈ reference rtol = 1e-12
+    end
+
+    @testset "a model without closed form" begin
+        smile = FinancialMonteCarlo.EuropeanOptionSmile(T, [100.0], [true])
+        @test_throws MethodError pricer(VarianceGammaProcess(0.2, -0.03, 0.16), und, zr, AnalyticMethod(), smile)
+    end
+end

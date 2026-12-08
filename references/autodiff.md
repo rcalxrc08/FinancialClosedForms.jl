@@ -1,0 +1,18 @@
+# Automatic differentiation
+
+_What each backend needs from the kernel._ (Layer 3 reference.)
+
+| Backend | Host | Device (`CudaMode`) |
+|:--|:--|:--|
+| ForwardDiff | dual numbers through the kernel | dual numbers in the broadcast |
+| Zygote | the pullback of the kernel, inferred (no branch on the flag, no tuple `map`, no `oftype`) | rebuilds the callable with dual numbers: each field typed by its own parameter |
+| Mooncake | the kernel as plain code | rule in `ext/FinancialClosedFormsCUDAMooncakeExt.jl`: differentiates `stateless_prices` (a stateless callable, the numbers as broadcast arguments) |
+| Enzyme | the kernel as plain code | not tested here (FinancialCalibrator#41 lists the combinations) |
+| Reactant | traced parameters; `check_shift` skipped on traced values | — |
+
+Checks: `test/runtests.jl` (the Zygote pullback of the kernel inferred and equal to ForwardDiff; Zygote and Mooncake
+gradients of a smile against ForwardDiff), `test/cuda/runtests.jl` (device, local).
+
+The stateless rule is a workaround: remove it when Mooncake differentiates the fields of a broadcast callable on CUDA.
+Zygote's device broadcast infers dual numbers for at most 10 arguments, and a mixture of N components has 2N + 6, so the
+stateless callable is not the default.

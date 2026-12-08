@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "FinancialClosedForms.jl"
+abstract: "Closed-form option prices (Black-Scholes, lognormal mixtures, shifted models) behind FinancialMonteCarlo's pricer interface, generic in the number type, differentiable and GPU-ready."
+authors:
+  - family-names: Scaramuzzino
+    given-names: Nicola
+version: "0.1.0"
+license: MIT
+repository-code: "https://github.com/rcalxrc08/FinancialClosedForms.jl"
+keywords:
+  - option pricing
+  - closed form
+  - black-scholes
+  - lognormal mixture
+  - automatic differentiation
+  - julia

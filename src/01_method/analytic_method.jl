@@ -1,0 +1,68 @@
+"""
+    AnalyticMethod(; mode = SerialMode())
+
+Pricing method selecting the closed-form pricer of a model, through the `pricer` interface of FinancialMonteCarlo:
+`pricer(model, und, zero_rate, AnalyticMethod(), smile)`. Implemented for `BlackScholesProcess`, `LogNormalMixture`
+and their shifted versions, `ShiftedProcess(model, α)` (the displaced diffusion and the shifted lognormal mixture). It
+sits next to the numerical methods of the same interface (FinancialMonteCarlo's Monte Carlo, FinancialFFT's Fourier
+methods), so a caller such as FinancialCalibrator switches between them by the method only. Like every method of
+FinancialMonteCarlo it carries its execution mode: `FinancialMonteCarlo.CudaMode()` prices the strikes of a smile on the
+GPU, in one broadcast.
+
+# Arguments
+- `mode`: the execution mode, `FinancialMonteCarlo.SerialMode()` (default) or `FinancialMonteCarlo.CudaMode()`.
+"""
+struct AnalyticMethod{modeType <: FinancialMonteCarlo.AbstractMode} <: FinancialMonteCarlo.AbstractMethod
+    mode::modeType
+end
+AnalyticMethod(; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = AnalyticMethod(mode)
+
+# A model with a closed form defines two methods:
+#   analytic_price_type(model): the number type of its prices from its parameters, before the market data enters (inferred: it is used to
+#       allocate the prices, so that `pricer` is inferred even when the kernel is not);
+#   analytic_kernel(model, S0, r, d, T): a callable (K, isCall) -> price, an isbits struct so that it is captured by a
+#       GPU broadcast, with r and d the flat rates equivalent to the curves over the maturity T.
+# Everything that depends on the parameters and not on the strike is computed once, in the kernel.
+
+"""
+    pricer(model, und, zero_rate, method::AnalyticMethod, opt)
+
+Closed-form price of a `EuropeanOption` or of a `EuropeanOptionSmile`. The spot, the dividend curve and the rate curve
+are those of the underlying `und` and of `zero_rate`, as for the numerical methods; the rate and the dividend are
+flat-equivalent over the maturity of `opt`. The strikes of a smile go to the device of the mode of `method`: in
+`CudaMode` the prices are computed on the GPU, one thread per strike.
+
+# Arguments
+- `model`: a model with a closed form (`BlackScholesProcess`, `LogNormalMixture`, or one of them in a `ShiftedProcess`).
+- `und`: the `Underlying`, spot and dividend curve.
+- `zero_rate`: the zero rate curve.
+- `method`: an `AnalyticMethod`.
+- `opt`: a `EuropeanOption` (one price) or a `EuropeanOptionSmile` (one price per strike).
+"""
+function pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::AnalyticMethod, opt_::Union{FinancialMonteCarlo.EuropeanOption, FinancialMonteCarlo.EuropeanOptionSmile})
+    opt = FinancialMonteCarlo.to_mode(opt_, FinancialMonteCarlo.execution_mode(method))
+    T = opt.T
+    S0 = und.S0
+    # the curves may integrate in a wider type than the model (e.g. Float64 for a Float32 model)
+    FT = float(promote_type(typeof(S0), typeof(T)))
+    r = FT(FinancialMonteCarlo.integral(zero_rate.r, T) / T)
+    d = FT(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T) / T)
+    PT = float(promote_type(analytic_price_type(model), FT, eltype(opt.K)))
+    return analytic_prices(PT, analytic_kernel(model, S0, r, d, T), opt)
+end
+
+# The prices have the type computed by `pricer`. The number of components of a mixture is in the type of the model
+# (FinancialMonteCarlo's LogNormalMixture holds tuples), so the kernel and its call are inferred: no assertion (FinancialCalibrator#35).
+analytic_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOption) where {PT} = convert(PT, kernel(opt.K, opt.isCall))
+# One broadcast that allocates its result, no `.=` into `similar`: Zygote cannot differentiate a mutation ("Mutating
+# arrays is not supported"). The conversion to PT is an isbits callable, which a GPU broadcast captures (a closure over
+# the type PT is not isbits); Zygote differentiates its fields on the host and, by dual numbers, on the device, where the
+# price is a dual: hence the conversion to the promotion of PT and its type, PT for a plain number (FinancialCalibrator#41).
+struct PriceAs{PT, K}
+    kernel::K
+end
+@inline function (p::PriceAs{PT})(K, isCall) where {PT}
+    price = p.kernel(K, isCall)
+    return convert(promote_type(PT, typeof(price)), price)
+end
+analytic_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOptionSmile) where {PT} = PriceAs{PT, typeof(kernel)}(kernel).(opt.K, opt.isCall)
