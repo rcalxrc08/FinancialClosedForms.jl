@@ -1,16 +1,18 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth, this file is the index
-an agent reads first._ Updated: 2026-12-10
+an agent reads first._ Updated: 2026-12-11
 
 ## Current focus
 
-#3 (2026-12-10, D-004, branch `issue-3-broadcast-pricers`): a smile on host arrays broadcasts FinancialToolbox's
+0.1.3 (2026-12-11, compat FinancialToolbox 0.8.4): #3 (D-004, merged by #4, 2dce65b): a smile on host arrays broadcasts FinancialToolbox's
 `blsprice`/`blkprice` themselves (one `blkprice.` per mixture component), which FinancialToolbox 0.8.4 vectorizes
 (its #97). 1000 strikes, i7-8550U, against master on FinancialToolbox 0.8.4: prices 10.4× (Black and Scholes, Float32),
 4.8× (Float64), mixtures 7.2-7.6× and 3.8-3.9×; Zygote gradients 2.2-4.5×, Mooncake 1.5-10.5×, ForwardDiff at par.
 On FinancialToolbox 0.8.3 prices at par, Zygote 1.1-1.5× faster, Mooncake on the mixtures 10% slower: the release
-raises the compat to 0.8.4. GPU and traced arrays keep the kernel.
+raises the compat to 0.8.4. GPU and traced arrays keep the kernel; the flags may be a BitVector (FinancialCalibrator's
+smiles). `docs/src/performance.md` measured again on 0.1.3: from 5 strikes the broadcast is faster, a one-strike smile
+costs 2-3× the kernel. ForwardDiff gains nothing until rcalxrc08/FinancialToolbox.jl#100.
 
 0.1.2 (2026-12-08): compat FinancialMonteCarlo 0.10.1, 0.11; the tests pass against 0.11.0.
 

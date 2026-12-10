@@ -16,7 +16,7 @@ FinancialClosedForms = {path = ".."}
 BenchmarkTools = "1"
 FinancialClosedForms = "0.1"
 FinancialMonteCarlo = "0.10.1, 0.11"
-FinancialToolbox = "0.8.3"
+FinancialToolbox = "0.8.4"
 ForwardDiff = "0.10, 1"
 Mooncake = "0.5.74"
 Printf = "1"
