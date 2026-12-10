@@ -90,8 +90,9 @@ analytic_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOptionSmile
 # A smile whose strikes and flags are host arrays: the models broadcast FinancialToolbox's `blsprice`/`blkprice`
 # themselves, which FinancialToolbox ≥ 0.8.4 vectorizes over Float32/Float64 vectors (its D-012), the kernel being a
 # scalar call per strike (D-004, #3). GPU and traced arrays keep the broadcast of the kernel above, on which the device
-# rules are built (D-002).
-const HostSmile = FinancialMonteCarlo.EuropeanOptionSmile{<:Any, <:Any, <:Array, <:Array}
+# rules are built (D-002). The flags may be a BitVector (`K .>= F`, as FinancialCalibrator builds them), which
+# FinancialToolbox copies to an Array of Bool for the vectorized loop.
+const HostSmile = FinancialMonteCarlo.EuropeanOptionSmile{<:Any, <:Any, <:Array, <:Union{Array, BitArray}}
 # The prices of such a broadcast in the type of `pricer`, the promotion of PT and of their own (as PriceAs); no copy when
 # it is theirs
 as_prices(::Type{PT}, prices::AbstractArray) where {PT} = prices_of_type(promote_type(PT, eltype(prices)), prices)

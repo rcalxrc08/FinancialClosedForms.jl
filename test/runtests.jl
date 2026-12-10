@@ -128,6 +128,9 @@ const FCF = FinancialClosedForms
             # strikes below the shift too (κ ≤ 0: the call is a forward, the put worthless)
             strikes = Tp.(collect(5.0:5.0:300.0))
             smile = FinancialMonteCarlo.EuropeanOptionSmile(Tm, strikes, strikes .>= S0p)
+            # the flags as a BitVector (as FinancialCalibrator builds them) and as a Vector{Bool}: both broadcast the formulas
+            @test smile isa FCF.HostSmile
+            @test FinancialMonteCarlo.EuropeanOptionSmile(Tm, strikes, Vector{Bool}(strikes .>= S0p)) isa FCF.HostSmile
             for model in (BlackScholesProcess(Tp(0.2)), LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), ShiftedProcess(LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), Tp(0.2)), ShiftedProcess(BlackScholesProcess(Tp(0.2)), Tp(-0.1)))
                 prices = @inferred pricer(model, undp, zrp, AnalyticMethod(), smile)
                 @test prices isa Vector{Tp}
