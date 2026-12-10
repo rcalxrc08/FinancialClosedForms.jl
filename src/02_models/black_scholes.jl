@@ -19,6 +19,8 @@ end
 @inline (k::BlackScholesKernel)(K, isCall) = blsprice(k.S0, K, k.r, k.T, k.σ, k.d, isCall)
 
 analytic_kernel(model::BlackScholesProcess, S0, r, d, T) = BlackScholesKernel(S0, r, d, T, model.σ)
+# a smile on host arrays: the broadcast of blsprice itself, vectorized by FinancialToolbox (D-004, #3)
+analytic_prices(::Type{PT}, k::BlackScholesKernel, opt::HostSmile) where {PT} = as_prices(PT, blsprice.(k.S0, opt.K, k.r, k.T, k.σ, k.d, opt.isCall))
 
 # The same prices with a stateless callable, the numbers of the kernel as broadcast arguments: the Mooncake rule on the
 # device differentiates this (see MixturePrice in 01_method/analytic_method.jl).

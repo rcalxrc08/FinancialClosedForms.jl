@@ -35,3 +35,16 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
 - **Consequences:** the test of a mixture with equal volatilities and no shift against Black and Scholes now compares
   two different code paths. A model with a plain FinancialToolbox formula gets a kernel of its own the same way.
 - **Status:** active
+
+## D-004 (2026-12-10, #3) Smiles on host arrays broadcast FinancialToolbox's formulas themselves
+
+- **Decision:** for a `EuropeanOptionSmile` whose strikes and flags are `Array`s (`HostSmile`), Black and Scholes broadcasts
+  `blsprice.` and the mixtures one `blkprice.` per component over the strikes of the mixture, summed by nested
+  `muladd`s, the forward where κ ≤ 0 (`analytic_prices(PT, kernel, ::HostSmile)`, `as_prices` for the price type).
+  The kernel stays the scalar price (`strike_pricer`, single options) and the broadcast of GPU and traced arrays.
+- **Why:** FinancialToolbox ≥ 0.8.4 vectorizes the one-dimensional broadcasts of `blsprice`/`blkprice` themselves over
+  Float32/Float64 vectors, and their gradients with Zygote, Enzyme and Mooncake (its D-012); a broadcast of the kernel
+  calls the scalar formula per strike. With FinancialToolbox 0.8.3 the two cost the same.
+- **Consequences:** `pricer` on host arrays and the kernel (`strike_pricer`) agree within a few ulps, no longer bit for
+  bit. The device rules (D-002) are untouched.
+- **Status:** active

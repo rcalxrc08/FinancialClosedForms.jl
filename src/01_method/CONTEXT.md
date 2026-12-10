@@ -11,7 +11,9 @@
 ## Process
 
 - `pricer` turns the curves into flat rates over the maturity, moves the strikes to the mode of the method, computes
-  the price type (`analytic_price_type`) and broadcasts the kernel of the model over the strikes.
+  the price type (`analytic_price_type`) and broadcasts the kernel of the model over the strikes. On host arrays
+  (`HostSmile`) a model may instead broadcast its FinancialToolbox formulas themselves, which FinancialToolbox ≥ 0.8.4
+  vectorizes (`analytic_prices(PT, kernel, ::HostSmile)`, `as_prices`; D-004, #3); GPU and traced arrays keep the kernel.
 - A new field of a kernel (`LognormalMixtureKernel`, `BlackScholesKernel`) also goes into its stateless callable
   (`MixturePrice`, `BlackScholesPrice`, through `stateless_prices`), which Mooncake differentiates on the device
   (`ext/FinancialClosedFormsCUDAMooncakeExt.jl`); a new kernel joins the `Union` of that rule.

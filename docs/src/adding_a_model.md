@@ -24,6 +24,9 @@ it follows a few rules.</p>
 - `FinancialClosedForms.analytic_kernel(model, S0, r, d, T)`: a callable `(K, isCall) -> price` holding everything
   that does not depend on the strike, with `r` and `d` the flat rates over `T`. It is an isbits struct, so that a GPU
   broadcast captures it.
+- Optional, when the price is FinancialToolbox's formulas: `FinancialClosedForms.analytic_prices(PT, kernel, smile::HostSmile)`,
+  the broadcast of those formulas over `smile.K` and `smile.isCall` on host arrays, which FinancialToolbox ≥ 0.8.4
+  vectorizes (the kernel is one scalar call per strike); its result goes through `as_prices(PT, prices)`.
 
 For example, Black and Scholes:
 
