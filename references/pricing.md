@@ -9,7 +9,9 @@ Files of `src/` (included in this order):
   (flat rates equivalent to the curves over the maturity, the strikes moved to the mode of the method, the price type
   from `analytic_price_type`); `analytic_prices` and `PriceAs` (one broadcast that allocates its result, the conversion
   to the price type as an isbits callable); `strike_pricer(model, und, zero_rate, T, K)`, the `PriceAs` of one maturity
-  that `pricer` broadcasts, for a caller that loops over the strikes itself (the same prices, bit for bit).
+  that `pricer` broadcasts, for a caller that loops over the strikes itself (the prices of the kernel; for a smile on
+  host arrays, `HostSmile`, a model may broadcast its FinancialToolbox formulas themselves, which FinancialToolbox
+  ≥ 0.8.4 vectorizes, within a few ulps of the kernel: D-004, #3).
 - `02_models/black_scholes.jl`: Black and Scholes, `BlackScholesKernel` (`blsprice` with everything but the strike
   fixed) and its stateless `BlackScholesPrice` for the Mooncake rule on the device (D-003).
 - `02_models/lognormal_mixture.jl`: `LogNormalMixture` (n volatilities, n - 1 weights, the last weight 1 - Σλ);

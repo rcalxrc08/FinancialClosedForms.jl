@@ -79,4 +79,6 @@ Main.DocumentationFormulas.breeden_litzenberger_check()
 The rate and the dividend are curves (FinancialMonteCarlo's `ZeroRate` and `Underlying`): the closed forms use their
 flat equivalents over the maturity, ``r = \frac{1}{T}\int_0^T r_s\, ds`` and likewise ``d``, which is exact for European
 options. `strike_pricer(model, und, zero_rate, T, K)` returns the price of one maturity as a function of the strike,
-with these rates fixed, for a caller that loops over the strikes itself: the prices are those of `pricer`, bit for bit.
+with these rates fixed, for a caller that loops over the strikes itself: the prices of the kernel, within a few ulps
+of those of `pricer` on host arrays, where Black and Scholes and the mixtures broadcast FinancialToolbox's `blsprice`
+and `blkprice` themselves, so that they vectorize.

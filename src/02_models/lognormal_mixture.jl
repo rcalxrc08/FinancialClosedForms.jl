@@ -58,6 +58,27 @@ end
     return ifelse(positive, promote(mixture, linear)...)
 end
 
+# A smile on host arrays (D-004, #3): one broadcast of blkprice per component, which FinancialToolbox vectorizes, at the
+# strikes of the mixture (κ⁺ as in the kernel), summed by nested muladds (fused into one broadcast, each blkprice
+# evaluated first); the forward where κ ≤ 0. The prices of the kernel within a few ulps.
+@generated function mixture_prices(F, κ, r, T, σ::NTuple{N, Any}, w::NTuple{N, Any}, isCall) where {N}
+    ex = :(w[$N] .* blkprice.(F, κ, r, T, σ[$N], isCall))
+    for j = (N-1):-1:1
+        ex = :(muladd.(w[$j], blkprice.(F, κ, r, T, σ[$j], isCall), $ex))
+    end
+    return ex
+end
+# the mixture where κ > 0, the forward elsewhere, in one type (`promote`, as the kernel)
+@inline select_price(positive, mixture, linear) = ifelse(positive, promote(mixture, linear)...)
+function analytic_prices(::Type{PT}, k::LognormalMixtureKernel, opt::HostSmile) where {PT}
+    κ = opt.K .- k.shift
+    positive = κ .> 0
+    κ⁺ = ifelse.(positive, κ, one.(κ))
+    mixture = mixture_prices(k.F, κ⁺, k.r, k.T, k.σ, k.w, opt.isCall)
+    discount = exp(-k.r * k.T)
+    return as_prices(PT, select_price.(positive, mixture, discount .* (opt.isCall .* (k.F .- κ))))
+end
+
 # The same prices with a stateless callable: the numbers of the kernel are broadcast arguments, not fields. Mooncake's
 # CUDA broadcast refuses a callable with differentiable fields (FinancialCalibrator#41 group 3c), so its rule for `analytic_prices` on the
 # device (FinancialClosedFormsCUDAMooncakeExt) differentiates this function instead. Not the default: Zygote's device

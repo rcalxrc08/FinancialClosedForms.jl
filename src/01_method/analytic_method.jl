@@ -50,8 +50,9 @@ end
 
 The closed-form price of the European options of maturity `T` as a function of the strike: an isbits callable
 `(K, isCall) -> price`, everything that does not depend on the strike computed once. It is what `pricer` broadcasts over
-the strikes of a smile, for a caller that loops over strikes itself (FinancialCalibrator's loss on the host): the same
-prices, bit for bit.
+the strikes of a smile, for a caller that loops over strikes itself (FinancialCalibrator's loss on the host): the prices
+of the kernel, bit for bit, and within a few ulps of those `pricer` gives for a smile on host arrays, which broadcasts
+FinancialToolbox's formulas themselves (vectorized, #3).
 
 # Arguments
 - `model`: a model with a closed form.
@@ -86,4 +87,15 @@ end
     return convert(promote_type(PT, typeof(price)), price)
 end
 analytic_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOptionSmile) where {PT} = PriceAs{PT, typeof(kernel)}(kernel).(opt.K, opt.isCall)
+# A smile whose strikes and flags are host arrays: the models broadcast FinancialToolbox's `blsprice`/`blkprice`
+# themselves, which FinancialToolbox ≥ 0.8.4 vectorizes over Float32/Float64 vectors (its D-012), the kernel being a
+# scalar call per strike (D-004, #3). GPU and traced arrays keep the broadcast of the kernel above, on which the device
+# rules are built (D-002). The flags may be a BitVector (`K .>= F`, as FinancialCalibrator builds them), which
+# FinancialToolbox copies to an Array of Bool for the vectorized loop.
+const HostSmile = FinancialMonteCarlo.EuropeanOptionSmile{<:Any, <:Any, <:Array, <:Union{Array, BitArray}}
+# The prices of such a broadcast in the type of `pricer`, the promotion of PT and of their own (as PriceAs); no copy when
+# it is theirs
+as_prices(::Type{PT}, prices::AbstractArray) where {PT} = prices_of_type(promote_type(PT, eltype(prices)), prices)
+prices_of_type(::Type{P}, prices::AbstractArray{P}) where {P} = prices
+prices_of_type(::Type{P}, prices::AbstractArray) where {P} = convert.(P, prices)
 prices_type(::PriceAs{PT}) where {PT} = PT
