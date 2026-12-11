@@ -60,7 +60,14 @@ end
 
 # A smile on host arrays (D-004, #3): one broadcast of blkprice per component, which FinancialToolbox vectorizes, at the
 # strikes of the mixture (κ⁺ as in the kernel), summed by nested muladds (fused into one broadcast, each blkprice
-# evaluated first); the forward where κ ≤ 0. The prices of the kernel within a few ulps.
+# evaluated first); the forward where κ ≤ 0. The prices of the kernel within a few ulps. From
+# MIXTURE_BROADCAST_MIN_STRIKES strikes on: below, the broadcast of the kernel, since each of the dozen broadcasts has a
+# fixed cost under reverse-mode AD (#5). Shifted mixture of two components, 16 strikes: the kernel's Zygote gradient
+# 54 μs instead of 104, Mooncake's 7.6 instead of 9.9; from 32 strikes the broadcasts price 2.6× faster, Enzyme's
+# gradient 2.4×, Mooncake's within 11%, Zygote's 1.3× slower up to 64 strikes (1.3× faster on 256).
+const MIXTURE_BROADCAST_MIN_STRIKES = 32
+mixture_broadcasts(opt::HostSmile) = length(opt.K) >= MIXTURE_BROADCAST_MIN_STRIKES
+ChainRulesCore.@non_differentiable mixture_broadcasts(::Any)
 @generated function mixture_prices(F, κ, r, T, σ::NTuple{N, Any}, w::NTuple{N, Any}, isCall) where {N}
     ex = :(w[$N] .* blkprice.(F, κ, r, T, σ[$N], isCall))
     for j = (N-1):-1:1
@@ -71,6 +78,7 @@ end
 # the mixture where κ > 0, the forward elsewhere, in one type (`promote`, as the kernel)
 @inline select_price(positive, mixture, linear) = ifelse(positive, promote(mixture, linear)...)
 function analytic_prices(::Type{PT}, k::LognormalMixtureKernel, opt::HostSmile) where {PT}
+    mixture_broadcasts(opt) || return kernel_prices(PT, k, opt)
     κ = opt.K .- k.shift
     positive = κ .> 0
     κ⁺ = ifelse.(positive, κ, one.(κ))

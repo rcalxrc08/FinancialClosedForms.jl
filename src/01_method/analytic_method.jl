@@ -86,7 +86,8 @@ end
     price = p.kernel(K, isCall)
     return convert(promote_type(PT, typeof(price)), price)
 end
-analytic_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOptionSmile) where {PT} = PriceAs{PT, typeof(kernel)}(kernel).(opt.K, opt.isCall)
+kernel_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOptionSmile) where {PT} = PriceAs{PT, typeof(kernel)}(kernel).(opt.K, opt.isCall)
+analytic_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOptionSmile) where {PT} = kernel_prices(PT, kernel, opt)
 # A smile whose strikes and flags are host arrays: the models broadcast FinancialToolbox's `blsprice`/`blkprice`
 # themselves, which FinancialToolbox ≥ 0.8.4 vectorizes over Float32/Float64 vectors (its D-012), the kernel being a
 # scalar call per strike (D-004, #3). GPU and traced arrays keep the broadcast of the kernel above, on which the device

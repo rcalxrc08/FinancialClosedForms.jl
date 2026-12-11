@@ -15,7 +15,9 @@ A new closed form is two methods for its model: `analytic_price_type(model)` (th
 from the parameters) and `analytic_kernel(model, S0, r, d, T)` (an isbits callable `(K, isCall) -> price` holding
 everything that does not depend on the strike). If its price is FinancialToolbox's formulas, a third, optional method
 broadcasts them over the strikes of a smile on host arrays, `analytic_prices(PT, kernel, ::HostSmile)` (vectorized by
-FinancialToolbox ≥ 0.8.4; D-004, #3): Black and Scholes and the mixtures have one. The candidate models are listed in #2 (continues #1, moved from
+FinancialToolbox ≥ 0.8.4; D-004, #3): Black and Scholes and the mixtures have one, the mixtures from
+`MIXTURE_BROADCAST_MIN_STRIKES` = 32 strikes on (below, their dozen broadcasts cost more under reverse-mode AD than the
+kernel, #5). The candidate models are listed in #2 (continues #1, moved from
 FinancialCalibrator#19); one PR each, checked against FinancialFFT or Monte Carlo.
 
 ## Outputs

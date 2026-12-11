@@ -98,16 +98,18 @@ const FCF = FinancialClosedForms
     end
 
     @testset "gradients of a smile: Zygote and Mooncake against ForwardDiff" begin
-        strikes = [80.0, 90.0, 100.0, 110.0, 120.0]
-        smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, strikes .>= S0)
-        weights = [1.0, 2.0, 3.0, 4.0, 5.0]
-        # x = [S0, η₁, η₂, λ₁, α, r]
-        f(x) = sum(weights .* pricer(ShiftedProcess(LogNormalMixture((x[2], x[3]), (x[4],)), x[5]), FinancialMonteCarlo.Underlying(x[1], d), ZeroRate(x[6]), AnalyticMethod(), smile))
-        x0 = [S0, 0.2, 0.3, 0.4, -0.1, r]
-        reference = ForwardDiff.gradient(f, x0)
-        @test Zygote.gradient(f, x0)[1] ≈ reference rtol = 1e-12
-        cache = Mooncake.prepare_gradient_cache(f, x0)
-        @test Mooncake.value_and_gradient!!(cache, f, x0)[2][2] ≈ reference rtol = 1e-12
+        # the kernel on 5 strikes, the broadcasts of the formulas on 40 (#5)
+        for strikes in ([80.0, 90.0, 100.0, 110.0, 120.0], collect(60.0:2.5:157.5))
+            smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, strikes .>= S0)
+            weights = collect(1.0:length(strikes))
+            # x = [S0, η₁, η₂, λ₁, α, r]
+            f(x) = sum(weights .* pricer(ShiftedProcess(LogNormalMixture((x[2], x[3]), (x[4],)), x[5]), FinancialMonteCarlo.Underlying(x[1], d), ZeroRate(x[6]), AnalyticMethod(), smile))
+            x0 = [S0, 0.2, 0.3, 0.4, -0.1, r]
+            reference = ForwardDiff.gradient(f, x0)
+            @test Zygote.gradient(f, x0)[1] ≈ reference rtol = 1e-12
+            cache = Mooncake.prepare_gradient_cache(f, x0)
+            @test Mooncake.value_and_gradient!!(cache, f, x0)[2][2] ≈ reference rtol = 1e-12
+        end
     end
 
     @testset "strike_pricer: the prices of pricer within ulps" begin
@@ -125,17 +127,20 @@ const FCF = FinancialClosedForms
         for Tp in (Float32, Float64)
             S0p, rp, dp, Tm = Tp(S0), Tp(r), Tp(d), Tp(T)
             undp, zrp = FinancialMonteCarlo.Underlying(S0p, dp), ZeroRate(rp)
-            # strikes below the shift too (κ ≤ 0: the call is a forward, the put worthless)
-            strikes = Tp.(collect(5.0:5.0:300.0))
-            smile = FinancialMonteCarlo.EuropeanOptionSmile(Tm, strikes, strikes .>= S0p)
-            # the flags as a BitVector (as FinancialCalibrator builds them) and as a Vector{Bool}: both broadcast the formulas
-            @test smile isa FCF.HostSmile
-            @test FinancialMonteCarlo.EuropeanOptionSmile(Tm, strikes, Vector{Bool}(strikes .>= S0p)) isa FCF.HostSmile
-            for model in (BlackScholesProcess(Tp(0.2)), LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), ShiftedProcess(LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), Tp(0.2)), ShiftedProcess(BlackScholesProcess(Tp(0.2)), Tp(-0.1)))
-                prices = @inferred pricer(model, undp, zrp, AnalyticMethod(), smile)
-                @test prices isa Vector{Tp}
-                price_of = FCF.strike_pricer(model, undp, zrp, Tm, Tp)
-                @test prices ≈ price_of.(strikes, smile.isCall) rtol = 50 * eps(Tp)
+            # strikes below the shift too (κ ≤ 0: the call is a forward, the put worthless); a mixture broadcasts its
+            # formulas from FCF.MIXTURE_BROADCAST_MIN_STRIKES strikes on (60 here), the kernel below (9, #5)
+            for strikes in (Tp.(collect(5.0:5.0:300.0)), Tp[5, 15, 60, 80, 95, 100, 105, 120, 150])
+                smile = FinancialMonteCarlo.EuropeanOptionSmile(Tm, strikes, strikes .>= S0p)
+                # the flags as a BitVector (as FinancialCalibrator builds them) and as a Vector{Bool}: both host smiles
+                @test smile isa FCF.HostSmile
+                @test FinancialMonteCarlo.EuropeanOptionSmile(Tm, strikes, Vector{Bool}(strikes .>= S0p)) isa FCF.HostSmile
+                @test FCF.mixture_broadcasts(smile) == (length(strikes) >= FCF.MIXTURE_BROADCAST_MIN_STRIKES)
+                for model in (BlackScholesProcess(Tp(0.2)), LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), ShiftedProcess(LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), Tp(0.2)), ShiftedProcess(BlackScholesProcess(Tp(0.2)), Tp(-0.1)))
+                    prices = @inferred pricer(model, undp, zrp, AnalyticMethod(), smile)
+                    @test prices isa Vector{Tp}
+                    price_of = FCF.strike_pricer(model, undp, zrp, Tm, Tp)
+                    @test prices ≈ price_of.(strikes, smile.isCall) rtol = 50 * eps(Tp)
+                end
             end
         end
         # strikes in Float32 and a Float64 model: the prices in Float64, as the kernel gives them
