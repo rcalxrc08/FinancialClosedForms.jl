@@ -5,11 +5,12 @@ an agent reads first._ Updated: 2026-12-11
 
 ## Current focus
 
-#5 (branch `issue-5-mixture-small-smiles`, 2026-12-11): the mixtures broadcast their formulas from 32 strikes on, the
+#5 (branch `issue-5-mixture-small-smiles`, 2026-12-11; performance page measured again on it): the mixtures broadcast their formulas from 32 strikes on, the
 kernel below (D-004 amended): on FinancialCalibrator's small smiles (9 to 12 strikes) 0.1.3 made the reverse-mode
-Jacobians 1.5-2× slower (Zygote, Mooncake, Enzyme; the Enzyme part also rcalxrc08/FinancialToolbox.jl#101). Next:
-FinancialCalibrator's benchmark on this branch with FinancialToolbox's PR #102, the performance page measured again,
-PR, release 0.1.4 on the user's approval.
+Jacobians 1.5-2× slower (Zygote, Mooncake, Enzyme; the Enzyme part also rcalxrc08/FinancialToolbox.jl#101). FinancialCalibrator's
+benchmark (99 DAX quotes) with FinancialToolbox's PR #102, before (0.8.3, 0.1.2) / after (0.8.4, 0.1.3) / fixed: Enzyme
+`vol_errors` Jacobian 1.43 / 3.60 / 1.75 ms, Mooncake 11.5 / 12.7 / 9.5 ms, Zygote 103 / 155 / 116 ms, ForwardDiff at par.
+Next: PR, release 0.1.4 on the user's approval.
 
 0.1.3 (2026-12-11, compat FinancialToolbox 0.8.4): #3 (D-004, merged by #4, 2dce65b): a smile on host arrays broadcasts FinancialToolbox's
 `blsprice`/`blkprice` themselves (one `blkprice.` per mixture component), which FinancialToolbox 0.8.4 vectorizes
