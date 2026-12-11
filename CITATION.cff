@@ -5,7 +5,7 @@ abstract: "Closed-form option prices (Black-Scholes, lognormal mixtures, shifted
 authors:
   - family-names: Scaramuzzino
     given-names: Nicola
-version: "0.1.3"
+version: "0.1.4"
 license: MIT
 repository-code: "https://github.com/rcalxrc08/FinancialClosedForms.jl"
 keywords:

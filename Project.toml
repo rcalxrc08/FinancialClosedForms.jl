@@ -1,6 +1,6 @@
 name = "FinancialClosedForms"
 uuid = "af029175-add0-461f-9561-1d9cd36e3f1f"
-version = "0.1.3"
+version = "0.1.4"
 authors = ["Nicola Scaramuzzino <nicola.scaramuzzino@yandex.com>"]
 
 [deps]
