@@ -16,6 +16,10 @@
   numerically; no derived formula is typed by hand.
 - Measured numbers (the Performance page) come from `benchmark/runbenchmarks.jl` on an idle machine and say which
   machine; they are not timed at build time.
+- GR is capped at 0.73.27 in `Project.toml`: from 0.73.28 (0.73.29 included), once a process has drawn a few
+  figures, GR draws new colours with its colormap's (purple, grey) instead of the theme's
+  ([sciapp/gr#210](https://github.com/sciapp/gr/issues/210), closed as fixed in 0.73.29, which still does it;
+  checked 2026-12-11). Remove the cap when a GR release draws `docs/figures.jl` in the theme colours.
 
 ## Outputs
 
