@@ -81,4 +81,5 @@ flat equivalents over the maturity, ``r = \frac{1}{T}\int_0^T r_s\, ds`` and lik
 options. `strike_pricer(model, und, zero_rate, T, K)` returns the price of one maturity as a function of the strike,
 with these rates fixed, for a caller that loops over the strikes itself: the prices of the kernel, within a few ulps
 of those of `pricer` on host arrays, where Black and Scholes and the mixtures broadcast FinancialToolbox's `blsprice`
-and `blkprice` themselves, so that they vectorize.
+and `blkprice` themselves, so that they vectorize (the mixtures from 32 strikes on: below, the broadcasts cost more to
+differentiate than they save).

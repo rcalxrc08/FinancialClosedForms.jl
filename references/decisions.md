@@ -47,4 +47,13 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
   calls the scalar formula per strike. With FinancialToolbox 0.8.3 the two cost the same.
 - **Consequences:** `pricer` on host arrays and the kernel (`strike_pricer`) agree within a few ulps, no longer bit for
   bit. The device rules (D-002) are untouched.
+- **Amended (2026-12-11, #5):** a mixture broadcasts its formulas from `MIXTURE_BROADCAST_MIN_STRIKES` = 32 strikes on
+  (`mixture_broadcasts(opt)`), the kernel below. Its dozen broadcasts (strike of the mixture, its sign, one `blkprice`
+  per component, the sum, the forward, the select) each have a fixed cost under reverse-mode AD, which on small smiles
+  outweighed the vectorization: FinancialCalibrator's surfaces (9 to 12 strikes per maturity) took Zygote 1.5×,
+  Mooncake 1.5× and Enzyme 2× the time on a `vol_errors` Jacobian. On a shifted two-component mixture, 16 strikes:
+  Zygote 54 μs with the kernel against 104, Mooncake 7.6 against 9.9; from 32 on the broadcasts price 2.6× faster and
+  Enzyme's gradient is 2.4× faster, Mooncake's within 11%, Zygote's 1.3× slower up to 64 strikes. Black and Scholes, one
+  `blsprice` broadcast, is faster at every size and keeps it. A branch on the length (Zygote ≥ 0.7.19 differentiates
+  branches); Enzyme and Mooncake compile both paths.
 - **Status:** active

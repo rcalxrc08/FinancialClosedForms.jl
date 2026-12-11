@@ -26,7 +26,9 @@ it follows a few rules.</p>
   broadcast captures it.
 - Optional, when the price is FinancialToolbox's formulas: `FinancialClosedForms.analytic_prices(PT, kernel, smile::HostSmile)`,
   the broadcast of those formulas over `smile.K` and `smile.isCall` on host arrays, which FinancialToolbox ≥ 0.8.4
-  vectorizes (the kernel is one scalar call per strike); its result goes through `as_prices(PT, prices)`.
+  vectorizes (the kernel is one scalar call per strike); its result goes through `as_prices(PT, prices)`. Each broadcast
+  has a fixed cost under reverse-mode AD: when the formulas take more than one, time the gradients on small smiles too,
+  and keep the kernel below the size where they win (the mixtures: `mixture_broadcasts`, from 32 strikes on).
 
 For example, Black and Scholes:
 
