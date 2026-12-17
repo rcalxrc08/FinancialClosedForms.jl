@@ -100,3 +100,26 @@ as_prices(::Type{PT}, prices::AbstractArray) where {PT} = prices_of_type(promote
 prices_of_type(::Type{P}, prices::AbstractArray{P}) where {P} = prices
 prices_of_type(::Type{P}, prices::AbstractArray) where {P} = convert.(P, prices)
 prices_type(::PriceAs{PT}) where {PT} = PT
+
+# The numbers of a kernel as leaves (#7): a number field is one leaf, a tuple of numbers one leaf per element, in field
+# order. The device rules of the AD extensions seed every leaf as a dual number, price the smile once on the duals and
+# read every derivative from them: generic over the kernels, no rule per model.
+field_leaf_count(::Type{<:Number}) = 1
+field_leaf_count(::Type{<:NTuple{N, Number}}) where {N} = N
+# generated: a constant, so that Val(count) is inferred
+@generated kernel_leaf_count(::Type{K}) where {K} = sum(field_leaf_count, fieldtypes(K); init = 0)
+# The kernel rebuilt with every leaf x replaced by f(x, j), j its position: generated, so that j is a constant.
+@generated function map_kernel_leaves(f, k::K) where {K}
+    args = Any[]
+    j = 0
+    for (i, T) in enumerate(fieldtypes(K))
+        if T <: Number
+            j += 1
+            push!(args, :(f(getfield(k, $i), $j)))
+        else
+            push!(args, Expr(:tuple, (:(f(getfield(k, $i)[$m], $(j + m))) for m = 1:fieldcount(T))...))
+            j += fieldcount(T)
+        end
+    end
+    return :($(Base.typename(K).wrapper)($(args...)))
+end

@@ -2,7 +2,8 @@
 
 | File | What |
 |:--|:--|
-| `FinancialClosedFormsCUDAMooncakeExt.jl` | the Mooncake rule of `analytic_prices` on the device: differentiates `stateless_prices`, since Mooncake's CUDA broadcast refuses a callable with state (FinancialCalibrator#41 group 3c) |
+| `FinancialClosedFormsCUDAMooncakeExt.jl` | the Mooncake rule of `analytic_prices` on the device: one dual-number rule (#7, D-005): the numbers of the kernel (`map_kernel_leaves`) and the strike seeded once, every derivative read from one device broadcast (Mooncake's CUDA broadcast refuses a callable with state, FinancialCalibrator#41 group 3c) |
+| `FinancialClosedFormsCUDAEnzymeExt.jl` | the same rule for Enzyme reverse mode on the device, with ForwardDiff duals (Enzyme fails on the device broadcast itself: EnzymeAD/Enzyme.jl#3451, #3875) |
 | `FinancialClosedFormsReactantExt.jl` | skips `check_shift` on traced values (a traced `Bool` has no value to branch on) |
 
 Verify: `test/cuda/runtests.jl` (local, needs a GPU) for the Mooncake rule; the Reactant path is exercised by

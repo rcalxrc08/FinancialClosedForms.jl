@@ -13,11 +13,9 @@ Files of `src/` (included in this order):
   host arrays, `HostSmile`, a model may broadcast its FinancialToolbox formulas themselves, which FinancialToolbox
   ≥ 0.8.4 vectorizes, within a few ulps of the kernel: D-004, #3; a mixture from 32 strikes on, #5).
 - `02_models/black_scholes.jl`: Black and Scholes, `BlackScholesKernel` (`blsprice` with everything but the strike
-  fixed) and its stateless `BlackScholesPrice` for the Mooncake rule on the device (D-003).
+  fixed) (D-003).
 - `02_models/lognormal_mixture.jl`: `LogNormalMixture` (n volatilities, n - 1 weights, the last weight 1 - Σλ);
-  `LognormalMixtureKernel` (Σ wⱼ `blkprice` over a tuple of components with a shift, a forward when κ = K - shift ≤ 0);
-  `MixturePrice`/`stateless_prices` (the same prices with the numbers of the kernel as broadcast arguments, for the
-  Mooncake rule on the device).
+  `LognormalMixtureKernel` (Σ wⱼ `blkprice` over a tuple of components with a shift, a forward when κ = K - shift ≤ 0).
 - `02_models/shifted.jl`: `ShiftedProcess{<:Union{BlackScholesProcess, LogNormalMixture}}` (S = A + αF, A the model
   started from (1 - α) S0, priced by the mixture kernel; `check_shift` requires α < 1).
 

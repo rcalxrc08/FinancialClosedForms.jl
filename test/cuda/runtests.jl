@@ -7,6 +7,7 @@ using FinancialMonteCarlo
 using ForwardDiff
 using Zygote
 using Mooncake
+using Enzyme
 
 CUDA.allowscalar(false)
 
@@ -32,8 +33,9 @@ CUDA.allowscalar(false)
         f_device(x) = sum(pricer(model(x), und, zr, cuda, device))
         reference = ForwardDiff.gradient(f_host, x0)
         @test Zygote.gradient(f_device, x0)[1] ≈ reference rtol = 1e-10
-        # Mooncake through the stateless rule of FinancialClosedFormsCUDAMooncakeExt
+        # Mooncake and Enzyme reverse through the dual-number rules of the device extensions (#7, D-005)
         cache = Mooncake.prepare_gradient_cache(f_device, x0)
         @test Mooncake.value_and_gradient!!(cache, f_device, x0)[2][2] ≈ reference rtol = 1e-10
+        @test Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(f_device), x0)[1] ≈ reference rtol = 1e-10
     end
 end

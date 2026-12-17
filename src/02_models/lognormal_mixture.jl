@@ -87,17 +87,3 @@ function analytic_prices(::Type{PT}, k::LognormalMixtureKernel, opt::HostSmile) 
     return as_prices(PT, select_price.(positive, mixture, discount .* (opt.isCall .* (k.F .- κ))))
 end
 
-# The same prices with a stateless callable: the numbers of the kernel are broadcast arguments, not fields. Mooncake's
-# CUDA broadcast refuses a callable with differentiable fields (FinancialCalibrator#41 group 3c), so its rule for `analytic_prices` on the
-# device (FinancialClosedFormsCUDAMooncakeExt) differentiates this function instead. Not the default: Zygote's device
-# broadcast infers its dual numbers for at most 10 arguments, a mixture of N components has 2N + 6.
-struct MixturePrice{PT, N} end
-@generated function (::MixturePrice{PT, N})(K, isCall, F, shift, r, T, σw::Vararg{Any, M}) where {PT, N, M}
-    σ = Expr(:tuple, (:(σw[$j]) for j = 1:N)...)
-    w = Expr(:tuple, (:(σw[$(N+j)]) for j = 1:N)...)
-    return quote
-        kernel = LognormalMixtureKernel(F, shift, $σ, $w, r, T)
-        return PriceAs{PT, typeof(kernel)}(kernel)(K, isCall)
-    end
-end
-stateless_prices(::Type{PT}, k::LognormalMixtureKernel{N}, opt::FinancialMonteCarlo.EuropeanOptionSmile) where {PT, N} = MixturePrice{PT, N}().(opt.K, opt.isCall, k.F, k.shift, k.r, k.T, k.σ..., k.w...)

@@ -6,7 +6,7 @@ _What each backend needs from the kernel._ (Layer 3 reference.)
 |:--|:--|:--|
 | ForwardDiff | dual numbers through the kernel | dual numbers in the broadcast |
 | Zygote | the pullback of the kernel, inferred (no branch on the flag, no tuple `map`, no `oftype`) | rebuilds the callable with dual numbers: each field typed by its own parameter |
-| Mooncake | the kernel as plain code | rule in `ext/FinancialClosedFormsCUDAMooncakeExt.jl`: differentiates `stateless_prices` (a stateless callable, the numbers as broadcast arguments) |
+| Mooncake | the kernel as plain code | rule in `ext/FinancialClosedFormsCUDAMooncakeExt.jl`: one dual-number rule (#7, D-005): the numbers of the kernel (`map_kernel_leaves`) and the strike seeded once, every derivative read from one device broadcast |
 | Enzyme | the kernel as plain code | not tested here (FinancialCalibrator#41 lists the combinations) |
 | Reactant | traced parameters; `check_shift` skipped on traced values | — |
 

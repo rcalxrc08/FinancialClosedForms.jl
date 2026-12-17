@@ -4,8 +4,8 @@
 
 | Load | Why |
 |:--|:--|
-| `black_scholes.jl` | Black and Scholes: `BlackScholesKernel` (`blsprice`), `BlackScholesPrice`/`stateless_prices` (D-003) |
-| `lognormal_mixture.jl` | `LogNormalMixture` (`mixture_volatilities`, `mixture_component_weights`), `LognormalMixtureKernel` (Σ wⱼ `blkprice` with a shift), `mixture_price`, `MixturePrice`/`stateless_prices` |
+| `black_scholes.jl` | Black and Scholes: `BlackScholesKernel` (`blsprice`) (D-003) |
+| `lognormal_mixture.jl` | `LogNormalMixture` (`mixture_volatilities`, `mixture_component_weights`), `LognormalMixtureKernel` (Σ wⱼ `blkprice` with a shift), `mixture_price` |
 | `shifted.jl` | `ShiftedProcess{<:Union{BlackScholesProcess, LogNormalMixture}}` on the mixture kernel, `check_shift` |
 | `references/pricing.md` | the two methods a model defines |
 

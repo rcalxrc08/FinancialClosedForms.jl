@@ -15,9 +15,8 @@
   (`HostSmile`) a model may instead broadcast its FinancialToolbox formulas themselves, which FinancialToolbox ≥ 0.8.4
   vectorizes (`analytic_prices(PT, kernel, ::HostSmile)`, `as_prices`; D-004, #3); GPU and traced arrays keep the kernel
   (`kernel_prices`, the broadcast of `PriceAs`), and so do the mixtures below 32 strikes (#5).
-- A new field of a kernel (`LognormalMixtureKernel`, `BlackScholesKernel`) also goes into its stateless callable
-  (`MixturePrice`, `BlackScholesPrice`, through `stateless_prices`), which Mooncake differentiates on the device
-  (`ext/FinancialClosedFormsCUDAMooncakeExt.jl`); a new kernel joins the `Union` of that rule.
+- A kernel's fields are numbers or tuples of numbers: the device rules of Mooncake and Enzyme seed them generically
+  (`kernel_leaf_count`, `map_kernel_leaves`, #7, D-005); a new kernel joins the `Union` of those rules.
 
 ## Outputs
 

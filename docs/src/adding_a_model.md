@@ -62,10 +62,9 @@ The formula itself comes from FinancialToolbox; a formula not there goes to Fina
   with dual numbers, which a field typed by a composite type such as `NTuple{N, V}` cannot hold.
 - **Scalars and tuples, not arrays.** The kernel runs in a GPU thread, which cannot allocate, and reverse mode
   differentiates the indexing of an array element by element.
-- **A stateless twin for Mooncake on the device.** Mooncake's CUDA broadcast refuses a callable with differentiable
-  fields, so each kernel has a field-less callable taking its numbers as broadcast arguments (`MixturePrice`,
-  `BlackScholesPrice`, through `stateless_prices`), which the extension's rule differentiates. A new kernel joins the
-  `Union` of that rule.
+- **Numbers or tuples of numbers as fields, nothing else.** On the device, Mooncake and Enzyme differentiate the kernel
+  through one generic rule (#7): every number field, and every number in a tuple field, is seeded as a dual number
+  (`map_kernel_leaves`). A new kernel only joins the `Union` of the device rules.
 - **Checks outside the formula.** A domain check goes in `analytic_kernel`, as a named function marked
   `ChainRulesCore.@non_differentiable` that throws from a `@noinline` function; the Reactant extension skips it on traced
   numbers.
