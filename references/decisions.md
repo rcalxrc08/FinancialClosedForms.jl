@@ -21,14 +21,14 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
 - **Why:** a GPU broadcast captures an isbits callable; Zygote infers the pullback of straight code (an uninferred one made
   the gradient 33 times slower) and rebuilds the callable with dual numbers on the device, which a field typed by
   `NTuple{N, V}` cannot hold.
-- **Consequences:** Mooncake's CUDA broadcast refuses a callable with differentiable fields: its rule differentiates the
-  stateless `MixturePrice` instead (`ext/FinancialClosedFormsCUDAMooncakeExt.jl`).
+- **Consequences:** Mooncake's CUDA broadcast refuses a callable with differentiable fields: a rule on the device
+  (`ext/FinancialClosedFormsCUDAMooncakeExt.jl`; since D-005 the generic dual-number rule).
 - **Status:** active
 
 ## D-003 (2026-12-08) Black and Scholes calls `blsprice`, not the mixture kernel
 
 - **Decision:** `analytic_kernel(::BlackScholesProcess, ...)` is a `BlackScholesKernel` calling FinancialToolbox's
-  `blsprice`, with a stateless `BlackScholesPrice` for the Mooncake rule on the device. The shifted Black and Scholes
+  `blsprice`. The shifted Black and Scholes
   (displaced diffusion) stays on the mixture kernel.
 - **Why:** the mixture kernel solves a harder problem (a sum of components, the strikes below the shift); for one
   unshifted lognormal the plain formula is the reference, with FinancialToolbox's own AD rules.
@@ -56,4 +56,16 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
   Enzyme's gradient is 2.4× faster, Mooncake's within 11%, Zygote's 1.3× slower up to 64 strikes. Black and Scholes, one
   `blsprice` broadcast, is faster at every size and keeps it. A branch on the length (Zygote ≥ 0.7.19 differentiates
   branches); Enzyme and Mooncake compile both paths.
+- **Status:** active
+
+## D-005 (2026-12-17, #7) One dual-number rule for the device, generic over the kernels
+
+- **Decision:** on the device, Mooncake (`FinancialClosedFormsCUDAMooncakeExt`) and Enzyme reverse
+  (`FinancialClosedFormsCUDAEnzymeExt`) differentiate `analytic_prices` through one rule: every number of the kernel
+  (`map_kernel_leaves`: a number field, or each number of a tuple field) and the strike are seeded as dual numbers, the
+  smile is priced once on them, and each derivative is one reduction. The stateless callables (`BlackScholesPrice`,
+  `MixturePrice`, `stateless_prices`) are gone. On the host the smiles keep FinancialToolbox's vectorized formulas.
+- **Why:** one rule for every kernel and both back-ends instead of a stateless twin per kernel; Enzyme fails on the device
+  broadcast itself (EnzymeAD/Enzyme.jl#3451, #3875), the rule keeps it out of it.
+- **Consequences:** a kernel's fields are numbers or tuples of numbers. The Enzyme extension needs ForwardDiff loaded.
 - **Status:** active
