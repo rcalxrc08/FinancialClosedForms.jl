@@ -8,7 +8,7 @@ using CUDA: CuArray
 using FinancialMonteCarlo: EuropeanOptionSmile
 using FinancialClosedForms: FinancialClosedForms, BlackScholesKernel, LognormalMixtureKernel, kernel_leaf_count, map_kernel_leaves
 using EnzymeCore: Const, Active, Duplicated, Annotation
-using EnzymeCore.EnzymeRules: EnzymeRules, RevConfigWidth, AugmentedReturn, needs_primal, needs_shadow
+using EnzymeCore.EnzymeRules: EnzymeRules, RevConfigWidth, augmented_rule_return_type, needs_primal, needs_shadow
 using ForwardDiff: Dual, Partials, value, partials
 
 struct DeviceTag end
@@ -33,17 +33,19 @@ function EnzymeRules.augmented_primal(config::RevConfigWidth{1}, ::Const{typeof(
     z, _ = seeded_prices(kernel.val, opt.val)
     y = convert.(PT.val, value.(z))
     shadow = needs_shadow(config) ? zero(y) : nothing
-    return AugmentedReturn(needs_primal(config) ? y : nothing, shadow, (z, shadow))
+    # the concrete return type Enzyme expects for this configuration (a Union of the branches above is refused)
+    return augmented_rule_return_type(config, RT)(needs_primal(config) ? y : nothing, shadow, (z, shadow))
 end
 
 function EnzymeRules.reverse(::RevConfigWidth{1}, ::Const{typeof(FinancialClosedForms.analytic_prices)}, ::Type{RT}, tape, PT::Const, kernel::Annotation{<:Kernel}, opt::Annotation{<:Smile}) where {RT}
     z, ȳ = tape
-    ȳ === nothing && return (nothing, kernel isa Active ? map_kernel_leaves((x, j) -> zero(x), kernel.val) : nothing, nothing)
+    ȳ === nothing && return (nothing, kernel isa Active ? map_kernel_leaves((x, j) -> zero(x), kernel.val)::typeof(kernel.val) : nothing, nothing)
     P = kernel_leaf_count(typeof(kernel.val)) + 1
     if opt isa Duplicated
         opt.dval.K .+= ȳ .* partial_of.(z, P)
     end
-    dk = kernel isa Active ? map_kernel_leaves((x, j) -> typeof(x)(sum(ȳ .* partial_of.(z, j))), kernel.val) : nothing
+    # the tape comes back untyped: the assertion gives Enzyme the concrete type of the kernel's cotangent
+    dk = kernel isa Active ? map_kernel_leaves((x, j) -> typeof(x)(sum(ȳ .* partial_of.(z, j))), kernel.val)::typeof(kernel.val) : nothing
     return (nothing, dk, nothing)
 end
 
