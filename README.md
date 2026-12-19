@@ -2,6 +2,7 @@
 
 [![CI](https://github.com/rcalxrc08/FinancialClosedForms.jl/actions/workflows/CI.yml/badge.svg)](https://github.com/rcalxrc08/FinancialClosedForms.jl/actions/workflows/CI.yml)
 [![Docs](https://img.shields.io/badge/docs-site-blue.svg)](https://rcalxrc08.github.io/FinancialClosedForms.jl/)
+[![codecov](https://codecov.io/gh/rcalxrc08/FinancialClosedForms.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/rcalxrc08/FinancialClosedForms.jl)
 
 Closed-form prices of European options behind the `pricer` interface of
 [FinancialMonteCarlo.jl](https://github.com/rcalxrc08/FinancialMonteCarlo.jl): the same call prices a model by Monte
