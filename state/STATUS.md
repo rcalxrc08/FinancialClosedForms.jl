@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth, this file is the index
-an agent reads first._ Updated: 2026-12-23
+an agent reads first._ Updated: 2026-12-24
 
 ## Current focus
+
+Benchmarks on AirspeedVelocity.jl (2026-12-24, D-007): a comment on every pull request compares `benchmark/benchmarks.jl` with master, the same
+workflow in every package of the author; `benchmark/docs_tables.jl` prints the tables of the performance page.
 
 0.1.6 (2026-12-23, LocalRegistry), PR #12: FinancialMonteCarlo's plans (rcalxrc08/FinancialMonteCarlo.jl#94) with the generic
 one, `solve` is `pricer` (D-006); compat FinancialMonteCarlo 0.12.2. No change to the prices. GPU suite 14/14.

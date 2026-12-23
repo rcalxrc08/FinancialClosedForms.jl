@@ -14,7 +14,7 @@
 
 - Derived formulas are generated with Symbolics at build time from the package's own functions and asserted
   numerically; no derived formula is typed by hand.
-- Measured numbers (the Performance page) come from `benchmark/runbenchmarks.jl` on an idle machine and say which
+- Measured numbers (the Performance page) come from `benchmark/docs_tables.jl` on an idle machine and say which
   machine; they are not timed at build time.
 - GR excludes 0.73.28 and 0.73.29 in `Project.toml` (`"0.73 - 0.73.27, 0.73.30"`): once a process has drawn a few
   figures, those two releases draw new colours with GR's colormap (purple, grey) instead of the theme's

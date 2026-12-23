@@ -11,7 +11,7 @@ three AD backends. Measured with the benchmark suite of the repository, not when
 </div>
 ```
 
-Median times of `benchmark/runbenchmarks.jl` (BenchmarkTools, 0.5 s per case) on a laptop: Intel i7-8550U, Julia
+Median times of `benchmark/docs_tables.jl` (BenchmarkTools, 0.5 s per case) on a laptop: Intel i7-8550U, Julia
 1.13.4, 2026-12-11, FinancialClosedForms 0.1.4 (#5) with FinancialToolbox 0.8.4. A smile has strikes from 60 to 160 (one strike: at the money), calls
 above the forward and puts below; the mixtures have three components.
 
@@ -57,5 +57,6 @@ The gradient of a weighted sum of 100 prices with respect to the parameters of t
 - **Zygote** is 4–5 times slower than Mooncake. Its cost is the plumbing around the formulas: `to_mode`, the curve
   integrals, `set_parameters!` (rcalxrc08/FinancialMonteCarlo.jl#80).
 
-The CI runs the same suite on every push (the `Benchmark` workflow, results as an artifact), for trends only: shared
-runners are noisy.
+Every pull request compares the same suite with the released code on `master`
+([AirspeedVelocity.jl](https://github.com/MilesCranmer/AirspeedVelocity.jl), the `Benchmark` workflow). Shared runners are noisy: a large ratio is
+measured again before it is believed.
