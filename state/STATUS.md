@@ -1,12 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth, this file is the index
-an agent reads first._ Updated: 2026-12-22
+an agent reads first._ Updated: 2026-12-23
 
 ## Current focus
 
-0.1.6 (2026-12-22): FinancialMonteCarlo's plans (rcalxrc08/FinancialMonteCarlo.jl#94) with the generic one, `solve` is
-`pricer` (D-006); compat FinancialMonteCarlo 0.12.2, so CI is red until that is registered. No change to the prices.
+0.1.6 (2026-12-23, LocalRegistry), PR #12: FinancialMonteCarlo's plans (rcalxrc08/FinancialMonteCarlo.jl#94) with the generic
+one, `solve` is `pricer` (D-006); compat FinancialMonteCarlo 0.12.2. No change to the prices. GPU suite 14/14.
 
 0.1.4 (2026-12-11): #5 (merged by #6, 75cfb3b; performance page measured again on it): the mixtures broadcast their formulas from 32 strikes on, the
 kernel below (D-004 amended): on FinancialCalibrator's small smiles (9 to 12 strikes) 0.1.3 made the reverse-mode
