@@ -6,7 +6,8 @@ an agent reads first._ Updated: 2026-12-24
 ## Current focus
 
 Benchmarks on AirspeedVelocity.jl (2026-12-24, D-007): a comment on every pull request compares `benchmark/benchmarks.jl` with master, the same
-workflow in every package of the author; `benchmark/docs_tables.jl` prints the tables of the performance page.
+workflow in every package of the author; `benchmark/docs_tables.jl` prints the tables of the performance page, measured again on 2026-12-24 (0.1.6, FinancialToolbox 0.8.11): ForwardDiff's gradients
+2.2-2.7× faster than in the tables of 0.1.4, the fastest of the three backends.
 
 0.1.6 (2026-12-23, LocalRegistry), PR #12: FinancialMonteCarlo's plans (rcalxrc08/FinancialMonteCarlo.jl#94) with the generic
 one, `solve` is `pricer` (D-006); compat FinancialMonteCarlo 0.12.2. No change to the prices. GPU suite 14/14.

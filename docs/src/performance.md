@@ -12,21 +12,21 @@ three AD backends. Measured with the benchmark suite of the repository, not when
 ```
 
 Median times of `benchmark/docs_tables.jl` (BenchmarkTools, 0.5 s per case) on a laptop: Intel i7-8550U, Julia
-1.13.4, 2026-12-11, FinancialClosedForms 0.1.4 (#5) with FinancialToolbox 0.8.4. A smile has strikes from 60 to 160 (one strike: at the money), calls
+1.13.4, 2026-12-24, FinancialClosedForms 0.1.6 with FinancialToolbox 0.8.11. A smile has strikes from 60 to 160 (one strike: at the money), calls
 above the forward and puts below; the mixtures have three components.
 
 ## Prices of a smile
 
 | Model | Type | 1 strike | 100 strikes | 1000 strikes |
 |:--|:--|--:|--:|--:|
-| Black and Scholes | Float64 | 400 ns | 4.1 μs | 41.3 μs |
-| Black and Scholes | Float32 | 300 ns | 1.9 μs | 14.0 μs |
-| Lognormal mixture | Float64 | 400 ns | 13.3 μs | 144 μs |
-| Lognormal mixture | Float32 | 400 ns | 6.4 μs | 50.4 μs |
-| Shifted lognormal mixture | Float64 | 400 ns | 12.8 μs | 149 μs |
-| Shifted lognormal mixture | Float32 | 400 ns | 6.4 μs | 50.5 μs |
-| `blsprice` broadcast (reference) | Float64 | 400 ns | 4.3 μs | 41.0 μs |
-| `blsprice` broadcast (reference) | Float32 | 400 ns | 2.0 μs | 14.5 μs |
+| Black and Scholes | Float64 | 273 ns | 3.6 μs | 33.1 μs |
+| Black and Scholes | Float32 | 228 ns | 1.6 μs | 12.4 μs |
+| Lognormal mixture | Float64 | 333 ns | 11.2 μs | 119 μs |
+| Lognormal mixture | Float32 | 348 ns | 7.8 μs | 48.5 μs |
+| Shifted lognormal mixture | Float64 | 338 ns | 11.6 μs | 121 μs |
+| Shifted lognormal mixture | Float32 | 303 ns | 7.7 μs | 43.8 μs |
+| `blsprice` broadcast (reference) | Float64 | 262 ns | 3.7 μs | 34.1 μs |
+| `blsprice` broadcast (reference) | Float32 | 226 ns | 1.6 μs | 12.4 μs |
 
 - **A smile is a broadcast of FinancialToolbox's formulas:** on host arrays, Black and Scholes broadcasts `blsprice` and
   a mixture one `blkprice` per component, which FinancialToolbox 0.8.4 vectorizes (#3, D-004). Against 0.1.2, which
@@ -39,7 +39,7 @@ above the forward and puts below; the mixtures have three components.
   under reverse-mode AD, which on small smiles outweighed the vectorization (on 16 strikes the kernel's Zygote gradient
   takes half the time, Mooncake's three quarters), while from 32 strikes the broadcasts price 2.6× faster and Enzyme's
   gradient is 2.4× faster. A single `EuropeanOption` keeps the kernel.
-- **Float32** is 2.9–3.0× faster than Float64 on long smiles: its vectors hold twice the numbers.
+- **Float32** is 2.5–2.8× faster than Float64 on long smiles: its vectors hold twice the numbers.
 
 ## Gradient of a smile
 
@@ -47,14 +47,15 @@ The gradient of a weighted sum of 100 prices with respect to the parameters of t
 
 | Model | ForwardDiff | Mooncake | Zygote |
 |:--|--:|--:|--:|
-| Black and Scholes | 20.3 μs | 15.6 μs | 76.3 μs |
-| Lognormal mixture | 81.4 μs | 68.9 μs | 306 μs |
-| Shifted lognormal mixture | 83.8 μs | 68.4 μs | 313 μs |
+| Black and Scholes | 7.5 μs | 12.6 μs | 50.2 μs |
+| Lognormal mixture | 35.3 μs | 60.5 μs | 179 μs |
+| Shifted lognormal mixture | 38.7 μs | 58.9 μs | 142 μs |
 
-- **Mooncake and Zygote** gain from the rules of whole broadcasts of FinancialToolbox 0.8.4: Mooncake is the fastest,
-  about 4–5 times the price. **ForwardDiff** is unchanged: dual numbers take FinancialToolbox's scalar path
-  (rcalxrc08/FinancialToolbox.jl#100); with few parameters it stays close to Mooncake.
-- **Zygote** is 4–5 times slower than Mooncake. Its cost is the plumbing around the formulas: `to_mode`, the curve
+- **ForwardDiff** is the fastest with these few parameters (2 to 7), 2–3 times the price: since FinancialToolbox 0.8.5 dual numbers take the
+  vectorized broadcasts too (rcalxrc08/FinancialToolbox.jl#100), which made these gradients 2.2–2.7 times faster.
+- **Mooncake** takes 3.5–5.5 times the price, through the rules of whole broadcasts of FinancialToolbox: a cost that does not grow with the
+  number of parameters.
+- **Zygote** is 2.4–4 times slower than Mooncake. Its cost is the plumbing around the formulas: `to_mode`, the curve
   integrals, `set_parameters!` (rcalxrc08/FinancialMonteCarlo.jl#80).
 
 Every pull request compares the same suite with the released code on `master`
