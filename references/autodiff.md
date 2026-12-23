@@ -11,7 +11,7 @@ _What each backend needs from the kernel._ (Layer 3 reference.)
 | Reactant | traced parameters; `check_shift` skipped on traced values | — |
 
 Checks: `test/runtests.jl` (the Zygote pullback of the kernel inferred and equal to ForwardDiff; Zygote and Mooncake
-gradients of a smile against ForwardDiff), `test/cuda/runtests.jl` (device, local).
+gradients of a smile against ForwardDiff; Zygote, Mooncake and Enzyme through a plan), `test/cuda/runtests.jl` (device, local).
 
 The stateless rule is a workaround: remove it when Mooncake differentiates the fields of a broadcast callable on CUDA.
 Zygote's device broadcast infers dual numbers for at most 10 arguments, and a mixture of N components has 2N + 6, so the

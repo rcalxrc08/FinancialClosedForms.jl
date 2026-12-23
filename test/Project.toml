@@ -1,5 +1,8 @@
 [deps]
+ADTypes = "47edcb42-4c32-4615-8424-f2b9edc5f35b"
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+DifferentiationInterface = "a0c0ee7d-e4b9-4e03-894e-1c5f64a51d63"
+Enzyme = "7da242da-08ed-463a-9acd-ee780be4f1d9"
 FinancialClosedForms = "af029175-add0-461f-9561-1d9cd36e3f1f"
 FinancialMonteCarlo = "078f23cc-2637-5a1d-aba6-8a9ba9a6ff83"
 FinancialToolbox = "2edd74a5-e968-5e45-af77-76d29aa6a478"
@@ -12,9 +15,12 @@ Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 FinancialClosedForms = {path = ".."}
 
 [compat]
+ADTypes = "1"
 Aqua = "0.8"
+DifferentiationInterface = "0.7"
+Enzyme = "0.13"
 FinancialClosedForms = "0.1"
-FinancialMonteCarlo = "0.10.1, 0.11, 0.12"
+FinancialMonteCarlo = "0.12.2"
 FinancialToolbox = "0.8.4"
 ForwardDiff = "0.10, 1"
 Mooncake = "0.5.74"

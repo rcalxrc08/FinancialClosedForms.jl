@@ -5,6 +5,9 @@ using FinancialToolbox
 using ForwardDiff
 using Zygote
 using Mooncake
+using Enzyme
+using ADTypes
+import DifferentiationInterface as DI
 using Aqua
 
 const FCF = FinancialClosedForms
@@ -147,6 +150,38 @@ const FCF = FinancialClosedForms
         smile32 = FinancialMonteCarlo.EuropeanOptionSmile(T, Float32[80, 100, 120], [false, true, true])
         @test pricer(LogNormalMixture((0.2, 0.3), (0.4,)), und, zr, AnalyticMethod(), smile32) isa Vector{Float64}
         @test pricer(BlackScholesProcess(0.2), und, zr, AnalyticMethod(), smile32) isa Vector{Float64}
+    end
+
+    # AnalyticMethod has no plan of its own: solve is pricer (D-006)
+    @testset "plans: init and solve (FinancialMonteCarlo.jl#94)" begin
+        strikes = [80.0, 90.0, 100.0, 110.0, 120.0]
+        flags = [false, false, true, true, true]
+        smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, flags)
+        surface = FinancialMonteCarlo.EuropeanOptionSurface([0.5, T], [strikes, strikes], [flags, flags])
+        option = FinancialMonteCarlo.EuropeanOption(T, 95.0)
+        und2, zr2 = FinancialMonteCarlo.Underlying(104.0, 0.01), ZeroRate(0.02)
+        price(plan, model, payoffs) = solve(with_model(plan, model), payoffs)
+        models = (BlackScholesProcess(0.2) => BlackScholesProcess(0.3), LogNormalMixture((0.2, 0.3), (0.4,)) => LogNormalMixture((0.1, 0.4), (0.6,)), ShiftedProcess(LogNormalMixture((0.2, 0.3), (0.4,)), -0.1) => ShiftedProcess(LogNormalMixture((0.1, 0.4), (0.6,)), 0.2))
+        for (model, model2) in models, payoffs in (option, smile, surface)
+            plan = @inferred init(AnalyticMethod(), model, und, zr)
+            @test (@inferred solve(plan, payoffs)) == pricer(model, und, zr, AnalyticMethod(), payoffs)
+            @test (@inferred price(plan, model2, payoffs)) == pricer(model2, und, zr, AnalyticMethod(), payoffs)
+            @test solve(with_market(plan, und2, zr2), payoffs) == pricer(model, und2, zr2, AnalyticMethod(), payoffs)
+        end
+        plan32 = init(AnalyticMethod(), BlackScholesProcess(0.2f0), FinancialMonteCarlo.Underlying(100.0f0, 0.03f0), ZeroRate(0.01f0))
+        @test solve(plan32, FinancialMonteCarlo.EuropeanOptionSmile(1.0f0, Float32.(strikes), flags)) isa Vector{Float32}
+        # through the plan, in the parameters and in the market
+        # x = [S0, η₁, η₂, λ₁, α, r]
+        shifted = init(AnalyticMethod(), models[3][1], und, zr)
+        f(x, plan, payoffs) = sum(abs2, solve(with_market(with_model(plan, ShiftedProcess(LogNormalMixture((x[2], x[3]), (x[4],)), x[5])), FinancialMonteCarlo.Underlying(x[1], d), ZeroRate(x[6])), payoffs))
+        x0 = [S0, 0.2, 0.3, 0.4, -0.1, r]
+        for payoffs in (option, smile)
+            reference = ForwardDiff.gradient(x -> f(x, shifted, payoffs), x0)
+            @test Zygote.gradient(x -> f(x, shifted, payoffs), x0)[1] ≈ reference rtol = 1e-12
+            for backend in (AutoMooncake(; config = nothing), AutoEnzyme(mode = Enzyme.Reverse), AutoEnzyme(mode = Enzyme.Forward))
+                @test DI.gradient(f, backend, x0, DI.Constant(shifted), DI.Constant(payoffs)) ≈ reference rtol = 1e-12
+            end
+        end
     end
 
     @testset "a model without closed form" begin
