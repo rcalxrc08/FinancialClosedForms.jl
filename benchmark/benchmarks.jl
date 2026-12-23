@@ -1,7 +1,10 @@
 # Benchmark suite of FinancialClosedForms.jl: the closed-form prices of a smile, per model, number of strikes and number
 # type, against the same prices written directly with FinancialToolbox (the overhead of the pricer interface), and the
-# gradients of a weighted sum of the prices with ForwardDiff, Zygote and Mooncake. Defines `SUITE`.
+# gradients of a weighted sum of the prices with ForwardDiff, Zygote and Mooncake. Defines `SUITE`, which AirspeedVelocity.jl runs
+# on every pull request (Benchmark.yml).
 using FinancialClosedForms, FinancialMonteCarlo, FinancialToolbox, BenchmarkTools, ForwardDiff, Zygote, Mooncake
+# half a second per benchmark, set before the suite is built: each benchmark copies the parameters when it is created
+BenchmarkTools.DEFAULT_PARAMETERS.seconds = 0.5
 
 const T_ = 1.0
 # x: the parameters of the model, then the spot, as a vector, so that the gradients are with respect to all of them

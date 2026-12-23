@@ -79,3 +79,15 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
   operations next to an `erfc` pair per strike, and it depends on the market and on the maturity: a plan of our own would
   save nothing and be one more code path to differentiate on the device. The caller's code is the same either way.
 - **Status:** active
+
+## D-007 (2026-12-24) The benchmarks run with AirspeedVelocity.jl
+
+- **Decision:** `benchmark/benchmarks.jl` defines `SUITE`, and AirspeedVelocity.jl's GitHub action compares it with master on every
+  pull request, in one comment. The same layout and the same workflow file in every package of the author. The scripts that print the tables of
+  the docs stay in `benchmark/`, run by hand.
+- **Why:** the packages had five runners of their own, two without any comparison (this one among them); an established library replaces them (the
+  author's choice, 2026-12-24).
+- **Consequences:** each version is measured once, in one process, on a shared runner: a flagged case is measured again in alternating processes
+  (rcalxrc08/FinancialFFT.jl#162). No timings on the pushes to master.
+- **Alternatives:** a package of the author with alternating processes (one more repository); identical scripts copied in every package.
+- **Status:** active
