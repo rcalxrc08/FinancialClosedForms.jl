@@ -69,3 +69,13 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
   broadcast itself (EnzymeAD/Enzyme.jl#3451, #3875), the rule keeps it out of it.
 - **Consequences:** a kernel's fields are numbers or tuples of numbers. The Enzyme extension needs ForwardDiff loaded.
 - **Status:** active
+
+## D-006 (2026-12-22, rcalxrc08/FinancialMonteCarlo.jl#94) No plan of its own
+
+- **Decision:** `AnalyticMethod` goes through FinancialMonteCarlo's generic plan: `init(AnalyticMethod(), model, und, zero_rate)`
+  stores its arguments and `solve` is `pricer`. The compat is FinancialMonteCarlo 0.12.2, where the plans are, and the tests
+  cover `init`, `solve`, `with_model` and `with_market` with every AD backend.
+- **Why:** a plan keeps what several payoffs or models share. Here that is the kernel of a maturity, a few arithmetic
+  operations next to an `erfc` pair per strike, and it depends on the market and on the maturity: a plan of our own would
+  save nothing and be one more code path to differentiate on the device. The caller's code is the same either way.
+- **Status:** active

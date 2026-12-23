@@ -68,6 +68,15 @@ simulated = pricer(model, und, ZeroRate(0.02), MonteCarloConfiguration(2^14, 50;
 (exact = exact, simulated = simulated)
 ```
 
+Code that prices through FinancialMonteCarlo's plans (`init`, `solve`, `with_model`, `with_market`), such as a calibration
+with FinancialCalibrator, takes `AnalyticMethod` like any other method. A closed form has nothing worth keeping
+between two calls, so `solve` costs what `pricer` does and gives the same prices:
+
+```@example home
+plan = init(AnalyticMethod(), model, und, ZeroRate(0.02))
+solve(plan, smile) == exact
+```
+
 ## Models
 
 | Model | FinancialMonteCarlo process | Formula |

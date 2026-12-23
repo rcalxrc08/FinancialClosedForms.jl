@@ -18,6 +18,9 @@ smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [fals
 
 pricer(model, und, ZeroRate(0.01), AnalyticMethod(), smile)                 # closed form
 pricer(model, und, ZeroRate(0.01), MonteCarloConfiguration(2^14, 50), smile) # Monte Carlo of the same model
+
+plan = init(AnalyticMethod(), model, und, ZeroRate(0.01))                   # the same as a plan of FinancialMonteCarlo
+solve(plan, smile)
 ```
 
 Models: Black and Scholes, lognormal mixtures, and both shifted (`ShiftedProcess(model, α)`: the displaced diffusion
