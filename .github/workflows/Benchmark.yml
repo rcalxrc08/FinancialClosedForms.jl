@@ -18,6 +18,10 @@ jobs:
         with:
           version: '1'
       - uses: julia-actions/cache@v2
+      - name: Add the registries, some versions are in LocalRegistry before General
+        run: julia -e '
+            import Pkg; Pkg.Registry.add(Pkg.RegistrySpec(url = "https://github.com/rcalxrc08/LocalRegistry.git"));
+            Pkg.Registry.add("General")'
       - name: Install benchmark environment
         run: julia --project=benchmark -e 'using Pkg; Pkg.instantiate()'
       - name: Run benchmarks
