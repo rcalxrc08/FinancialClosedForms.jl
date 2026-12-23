@@ -52,7 +52,8 @@ The gradient of a weighted sum of 100 prices with respect to the parameters of t
 | Shifted lognormal mixture | 38.7 μs | 58.9 μs | 142 μs |
 
 - **ForwardDiff** is the fastest with these few parameters (2 to 7), 2–3 times the price: since FinancialToolbox 0.8.5 dual numbers take the
-  vectorized broadcasts too (rcalxrc08/FinancialToolbox.jl#100), which made these gradients 2.2–2.7 times faster.
+  vectorized broadcasts too (rcalxrc08/FinancialToolbox.jl#100). These gradients take 2.2–2.7 times less than on 2026-12-11, before it; the
+  prices, whose code is the same, took 1.2 times less in this measurement, so about that much is the machine.
 - **Mooncake** takes 3.5–5.5 times the price, through the rules of whole broadcasts of FinancialToolbox: a cost that does not grow with the
   number of parameters.
 - **Zygote** is 2.4–4 times slower than Mooncake. Its cost is the plumbing around the formulas: `to_mode`, the curve
