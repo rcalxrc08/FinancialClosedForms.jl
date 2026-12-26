@@ -7,7 +7,7 @@ Files of `src/` (included in this order):
 - `01_method/analytic_method.jl`: `AnalyticMethod{mode}` (an `AbstractMethod` of FinancialMonteCarlo with its execution
   mode); the generic `pricer(model, und, zero_rate, ::AnalyticMethod, ::Union{EuropeanOption, EuropeanOptionSmile})`
   (flat rates equivalent to the curves over the maturity, the strikes moved to the mode of the method, the price type
-  from `analytic_price_type`); `analytic_prices` and `PriceAs` (one broadcast that allocates its result, the conversion
+  from the `number_type` of FinancialMonteCarlo); `analytic_prices` and `PriceAs` (one broadcast that allocates its result, the conversion
   to the price type as an isbits callable); `strike_pricer(model, und, zero_rate, T, K)`, the `PriceAs` of one maturity
   that `pricer` broadcasts, for a caller that loops over the strikes itself (the prices of the kernel; for a smile on
   host arrays, `HostSmile`, a model may broadcast its FinancialToolbox formulas themselves, which FinancialToolbox
@@ -19,12 +19,10 @@ Files of `src/` (included in this order):
 - `02_models/shifted.jl`: `ShiftedProcess{<:Union{BlackScholesProcess, LogNormalMixture}}` (S = A + αF, A the model
   started from (1 - α) S0, priced by the mixture kernel; `check_shift` requires α < 1).
 
-A model with a closed form defines:
-
-- `analytic_price_type(model)`: the number type of its prices from its parameters, inferred (it allocates the prices,
-  so `pricer` is inferred even when the kernel is not);
-- `analytic_kernel(model, S0, r, d, T)`: an isbits callable `(K, isCall) -> price`, with `r` and `d` the flat rates
-  over `T`; everything independent of the strike is computed once, in the kernel.
+A model with a closed form defines `analytic_kernel(model, S0, r, d, T)`: an isbits callable `(K, isCall) -> price`, with `r` and `d` the flat rates
+over `T`; everything independent of the strike is computed once, in the kernel. The type of the prices is the
+`number_type` of the model, read from the types of its fields (FinancialMonteCarlo 0.13), promoted with the market and
+the strikes: it is inferred, so `pricer` is inferred even when the kernel is not.
 
 FinancialMonteCarlo simulates the Brigo–Mercurio local volatility for the shifted mixture, whose European prices are
 these closed forms (checked in `test/runtests.jl`).

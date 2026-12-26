@@ -91,3 +91,12 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
   (rcalxrc08/FinancialFFT.jl#162). No timings on the pushes to master.
 - **Alternatives:** a package of the author with alternating processes (one more repository); identical scripts copied in every package.
 - **Status:** active
+
+## D-008 (2026-12-25, rcalxrc08/FinancialMonteCarlo.jl#147) One method per model
+
+- **Decision:** a model with a closed form defines `analytic_kernel` only. The number type of its prices is
+  `FinancialMonteCarlo.number_type(model)`, promoted with the market and the strikes; `analytic_price_type` is removed.
+- **Why:** FinancialMonteCarlo 0.13 reads the number type of a model from the types of its fields, inferred for a wrapper of
+  a model too: the three methods here computed the same type by hand, and a new model had to write one more.
+- **Consequences:** the compat is FinancialMonteCarlo 0.13. A model outside this package with a method of `analytic_price_type` deletes it.
+- **Status:** active

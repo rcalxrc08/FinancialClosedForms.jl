@@ -15,7 +15,7 @@ FinancialClosedForms = {path = ".."}
 [compat]
 Documenter = "1"
 FinancialClosedForms = "0.1"
-FinancialMonteCarlo = "0.12.2"
+FinancialMonteCarlo = "0.13"
 FinancialToolbox = "0.8.4"
 GR = "0.73 - 0.73.27, 0.73.30"
 Markdown = "1"

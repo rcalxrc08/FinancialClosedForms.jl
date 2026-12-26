@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth, this file is the index
-an agent reads first._ Updated: 2026-12-24
+an agent reads first._ Updated: 2026-12-26
 
 ## Current focus
+
+0.1.7 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147), D-008: a closed form is one method, `analytic_kernel`; the number type of the prices
+is the `number_type` of the model, and `analytic_price_type` is gone. GPU suite 14/14; FinancialCalibrator's Reactant tests, which price with it, 9/9.
 
 Benchmarks on AirspeedVelocity.jl (2026-12-24, D-007): a comment on every pull request compares `benchmark/benchmarks.jl` with master, the same
 workflow in every package of the author; `benchmark/docs_tables.jl` prints the tables of the performance page, measured again on 2026-12-24 (0.1.6, FinancialToolbox 0.8.11): ForwardDiff's gradients

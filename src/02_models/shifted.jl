@@ -8,8 +8,6 @@ const LognormalMixtureModel = Union{BlackScholesProcess, LogNormalMixture}
 mixture_volatilities(model::BlackScholesProcess) = (model.σ,)
 mixture_component_weights(model::BlackScholesProcess) = (one(model.σ),)
 
-analytic_price_type(model::ShiftedProcess{<:LognormalMixtureModel}) = float(promote_type(analytic_price_type(model.model), typeof(model.α)))
-
 # A DomainError thrown from a function of its own, out of the inlined code
 @noinline throw_domain_error(value, msg) = throw(DomainError(value, msg))
 # a validation, not a derivative (FinancialCalibrator#39): @non_differentiable, called without an @ignore_derivatives

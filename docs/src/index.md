@@ -40,7 +40,7 @@ method only, and the numerical methods have exact references to test against.</p
 <div class="fc-card"><span class="fc-card-k is-amber">Differentiable</span><p>ForwardDiff, Zygote, Mooncake and Enzyme, on the host and on the GPU. The kernels are straight-line code, so Zygote's pullback is inferred.</p></div>
 <div class="fc-card"><span class="fc-card-k is-blue">On the GPU</span><p>A smile is one broadcast of an isbits kernel over its strikes, one thread per strike, in <code>CudaMode</code>.</p></div>
 <div class="fc-card"><span class="fc-card-k">Consistent with the simulation</span><p>FinancialMonteCarlo simulates the Brigo–Mercurio local volatility of the mixture, whose European prices are these closed forms.</p></div>
-<div class="fc-card"><span class="fc-card-k is-amber">Extensible</span><p>A new closed form is two methods for its model: see <a href="adding_a_model/">Adding a model</a>.</p></div>
+<div class="fc-card"><span class="fc-card-k is-amber">Extensible</span><p>A new closed form is one method for its model: see <a href="adding_a_model/">Adding a model</a>.</p></div>
 </div>
 ```
 
@@ -61,10 +61,10 @@ using FinancialClosedForms, FinancialMonteCarlo
 
 und = Underlying(100.0, 0.01)                                         # spot and dividend yield
 model = ShiftedProcess(LogNormalMixture((0.12, 0.35), (0.6,)), -0.3)  # volatilities, weights, shift
-smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
+smile = EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
 
 exact = pricer(model, und, ZeroRate(0.02), AnalyticMethod(), smile)
-simulated = pricer(model, und, ZeroRate(0.02), MonteCarloConfiguration(2^14, 50; sampling = FinancialMonteCarlo.SobolMC()), smile)
+simulated = pricer(model, und, ZeroRate(0.02), MonteCarloConfiguration(2^14, 50; sampling = SobolMC()), smile)
 (exact = exact, simulated = simulated)
 ```
 

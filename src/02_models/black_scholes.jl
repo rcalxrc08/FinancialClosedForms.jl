@@ -1,7 +1,6 @@
 # Black and Scholes: `blsprice` of FinancialToolbox, with everything but the strike in the kernel. Not the mixture kernel
 # with one component: the formula is the plain one, with its own AD rules in FinancialToolbox. The shifted Black and
 # Scholes (the displaced diffusion) goes through the mixture kernel, which handles the strikes below the shift.
-analytic_price_type(model::BlackScholesProcess) = float(typeof(model.σ))
 
 """
     BlackScholesKernel(S0, r, d, T, σ)

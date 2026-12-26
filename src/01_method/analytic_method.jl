@@ -17,9 +17,7 @@ struct AnalyticMethod{modeType <: FinancialMonteCarlo.AbstractMode} <: Financial
 end
 AnalyticMethod(; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = AnalyticMethod(mode)
 
-# A model with a closed form defines two methods:
-#   analytic_price_type(model): the number type of its prices from its parameters, before the market data enters (inferred: it is used to
-#       allocate the prices, so that `pricer` is inferred even when the kernel is not);
+# A model with a closed form defines one method:
 #   analytic_kernel(model, S0, r, d, T): a callable (K, isCall) -> price, an isbits struct so that it is captured by a
 #       GPU broadcast, with r and d the flat rates equivalent to the curves over the maturity T.
 # Everything that depends on the parameters and not on the strike is computed once, in the kernel.
@@ -67,7 +65,8 @@ function strike_pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMon
     FT = float(promote_type(typeof(S0), typeof(T)))
     r = FT(FinancialMonteCarlo.integral(zero_rate.r, T) / T)
     d = FT(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T) / T)
-    PT = float(promote_type(analytic_price_type(model), FT, K))
+    # the number type of the parameters is inferred, so the price is too, even when the kernel is not
+    PT = float(promote_type(FinancialMonteCarlo.number_type(model), FT, K))
     kernel = analytic_kernel(model, S0, r, d, T)
     return PriceAs{PT, typeof(kernel)}(kernel)
 end
