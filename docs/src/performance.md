@@ -57,7 +57,7 @@ The gradient of a weighted sum of 100 prices with respect to the parameters of t
 - **Mooncake** takes 3.5–5.5 times the price, through the rules of whole broadcasts of FinancialToolbox: a cost that does not grow with the
   number of parameters.
 - **Zygote** is 2.4–4 times slower than Mooncake. Its cost is the plumbing around the formulas: `to_mode`, the curve
-  integrals, `set_parameters!` (rcalxrc08/FinancialMonteCarlo.jl#80).
+  integrals, `with_parameters` (rcalxrc08/FinancialMonteCarlo.jl#80).
 
 Every pull request compares the same suite with the released code on `master`
 ([AirspeedVelocity.jl](https://github.com/MilesCranmer/AirspeedVelocity.jl), the `Benchmark` workflow). Shared runners are noisy: a large ratio is

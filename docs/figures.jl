@@ -28,7 +28,7 @@ function smile_figure(theme)
     S0, r, d, T = 100.0, 0.01, 0.0, 1.0
     und = FinancialMonteCarlo.Underlying(S0, d)
     strikes = collect(range(60.0, 160.0; length = 101))
-    smile = FinancialMonteCarlo.EuropeanOptionSmile(T, strikes, strikes .>= S0 * exp((r - d) * T))
+    smile = EuropeanOptionSmile(T, strikes, strikes .>= S0 * exp((r - d) * T))
     models = ["Black and Scholes, σ = 20%" => BlackScholesProcess(0.2), "mixture, α = 0" => LogNormalMixture((0.12, 0.35), (0.6,)), "mixture, α = −0.3" => ShiftedProcess(LogNormalMixture((0.12, 0.35), (0.6,)), -0.3), "mixture, α = 0.3" => ShiftedProcess(LogNormalMixture((0.12, 0.35), (0.6,)), 0.3)]
     p = base_plot(theme; title = "Implied volatility of the closed-form prices, T = 1", xlabel = "strike", ylabel = "implied volatility", legend = :top)
     marked = 1:10:length(strikes)

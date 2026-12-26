@@ -5,8 +5,6 @@
 mixture_volatilities(model::LogNormalMixture) = model.η
 mixture_component_weights(model::LogNormalMixture) = (model.λ..., 1 - sum(model.λ))
 
-analytic_price_type(model::LogNormalMixture) = float(promote_type(eltype(model.η), eltype(model.λ)))
-
 function analytic_kernel(model::LogNormalMixture, S0, r, d, T)
     F = S0 * exp((r - d) * T)
     return LognormalMixtureKernel(F, zero(F), mixture_volatilities(model), mixture_component_weights(model), r, T)

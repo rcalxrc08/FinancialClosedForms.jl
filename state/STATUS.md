@@ -5,6 +5,9 @@ an agent reads first._ Updated: 2026-12-24
 
 ## Current focus
 
+FinancialMonteCarlo 0.13 (its #147; branch `fmc-0.13`, after its release), D-008: a closed form is one method, `analytic_kernel`; the number type of the prices
+is the `number_type` of the model, and `analytic_price_type` is gone.
+
 Benchmarks on AirspeedVelocity.jl (2026-12-24, D-007): a comment on every pull request compares `benchmark/benchmarks.jl` with master, the same
 workflow in every package of the author; `benchmark/docs_tables.jl` prints the tables of the performance page, measured again on 2026-12-24 (0.1.6, FinancialToolbox 0.8.11): ForwardDiff's gradients
 2.2-2.7× faster than in the tables of 0.1.4, the fastest of the three backends.

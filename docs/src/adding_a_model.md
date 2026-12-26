@@ -1,12 +1,12 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 02</span> Two methods per model</p>
+<p class="fc-kicker"><span>Guide 02</span> One method per model</p>
 ```
 
 # Adding a model
 
 ```@raw html
-<p class="fc-page-lede">A new closed form is two methods for its model; the generic <code>pricer</code> does the
+<p class="fc-page-lede">A new closed form is one method for its model; the generic <code>pricer</code> does the
 rest, on the host and on the device. The kernel is the code every AD backend differentiates, one strike at a time, so
 it follows a few rules.</p>
 <nav class="fc-toc">
@@ -19,11 +19,10 @@ it follows a few rules.</p>
 
 ## The interface
 
-- `FinancialClosedForms.analytic_price_type(model)`: the number type of the prices, from the parameters of the model.
-  It is used to allocate the prices, so it must be inferred: `pricer` is then inferred even when the kernel is not.
 - `FinancialClosedForms.analytic_kernel(model, S0, r, d, T)`: a callable `(K, isCall) -> price` holding everything
   that does not depend on the strike, with `r` and `d` the flat rates over `T`. It is an isbits struct, so that a GPU
-  broadcast captures it.
+  broadcast captures it. The type of the prices is read from the types of the fields of the model
+  (`FinancialMonteCarlo.number_type`), the market and the strikes.
 - Optional, when the price is FinancialToolbox's formulas: `FinancialClosedForms.analytic_prices(PT, kernel, smile::HostSmile)`,
   the broadcast of those formulas over `smile.K` and `smile.isCall` on host arrays, which FinancialToolbox ≥ 0.8.4
   vectorizes (the kernel is one scalar call per strike); its result goes through `as_prices(PT, prices)`. Each broadcast
@@ -33,8 +32,6 @@ it follows a few rules.</p>
 For example, Black and Scholes:
 
 ```julia
-analytic_price_type(model::BlackScholesProcess) = float(typeof(model.σ))
-
 struct BlackScholesKernel{S, R, D, T_, Σ}
     S0::S
     r::R

@@ -22,7 +22,7 @@ Startup: read `state/STATUS.md`, then route the task through `CONTEXT.md`. Runti
 for this project (`kaimon.toml` pins the Julia); each contract's Verify table lists the checks to run after a change.
 
 Map: `src/FinancialClosedForms.jl` includes `01_method` (`AnalyticMethod`, the generic `pricer`) → `02_models`
-(`analytic_price_type`, `analytic_kernel` and the kernel of each model: `black_scholes.jl`, `lognormal_mixture.jl`,
+(`analytic_kernel` and the kernel of each model: `black_scholes.jl`, `lognormal_mixture.jl`,
 `shifted.jl`); `ext/` the Mooncake rule on CUDA and the Reactant
 check; `test/` the suite (`test/cuda/` local GPU tests); `benchmark/` the BenchmarkTools suite; `docs/` the Documenter site (rcalxrc08.github.io/FinancialClosedForms.jl).
 

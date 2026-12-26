@@ -14,7 +14,7 @@ using FinancialClosedForms, FinancialMonteCarlo
 
 und = Underlying(100.0, 0.02)                      # spot and dividend yield
 model = ShiftedProcess(LogNormalMixture((0.2, 0.3), (0.6,)), -0.1)
-smile = FinancialMonteCarlo.EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
+smile = EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
 
 pricer(model, und, ZeroRate(0.01), AnalyticMethod(), smile)                 # closed form
 pricer(model, und, ZeroRate(0.01), MonteCarloConfiguration(2^14, 50), smile) # Monte Carlo of the same model
@@ -29,7 +29,7 @@ and the shifted lognormal mixture of Brigo and Mercurio). The formulas come from
 
 - Generic in the number type: Float32 in, Float32 out; dual numbers; traced Reactant numbers.
 - Differentiable by ForwardDiff, Zygote, Mooncake and Enzyme.
-- On the GPU: `AnalyticMethod(; mode = FinancialMonteCarlo.CudaMode())`, or strikes in a `CuArray`, price a smile in one
+- On the GPU: `AnalyticMethod(; mode = CudaMode())`, or strikes in a `CuArray`, price a smile in one
   broadcast, one thread per strike.
 
 [FinancialCalibrator.jl](https://github.com/rcalxrc08/FinancialCalibrator.jl) calibrates with it.

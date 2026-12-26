@@ -7,13 +7,12 @@
 | `black_scholes.jl` | Black and Scholes: `BlackScholesKernel` (`blsprice`) (D-003) |
 | `lognormal_mixture.jl` | `LogNormalMixture` (`mixture_volatilities`, `mixture_component_weights`), `LognormalMixtureKernel` (Σ wⱼ `blkprice` with a shift), `mixture_price` |
 | `shifted.jl` | `ShiftedProcess{<:Union{BlackScholesProcess, LogNormalMixture}}` on the mixture kernel, `check_shift` |
-| `references/pricing.md` | the two methods a model defines |
+| `references/pricing.md` | the method a model defines |
 
 ## Process
 
-A new closed form is two methods for its model: `analytic_price_type(model)` (the number type of the prices, inferred
-from the parameters) and `analytic_kernel(model, S0, r, d, T)` (an isbits callable `(K, isCall) -> price` holding
-everything that does not depend on the strike). If its price is FinancialToolbox's formulas, a third, optional method
+A new closed form is one method for its model: `analytic_kernel(model, S0, r, d, T)` (an isbits callable `(K, isCall) -> price` holding
+everything that does not depend on the strike). If its price is FinancialToolbox's formulas, a second, optional method
 broadcasts them over the strikes of a smile on host arrays, `analytic_prices(PT, kernel, ::HostSmile)` (vectorized by
 FinancialToolbox ≥ 0.8.4; D-004, #3): Black and Scholes and the mixtures have one, the mixtures from
 `MIXTURE_BROADCAST_MIN_STRIKES` = 32 strikes on (below, their dozen broadcasts cost more under reverse-mode AD than the
