@@ -1,9 +1,11 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth, this file is the index
-an agent reads first._ Updated: 2026-12-26
+an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
+
+Unreleased (2026-12-28): Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, CI runs Julia 1.
 
 0.1.7 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147), D-008: a closed form is one method, `analytic_kernel`; the number type of the prices
 is the `number_type` of the model, and `analytic_price_type` is gone. GPU suite 14/14; FinancialCalibrator's Reactant tests, which price with it, 9/9.

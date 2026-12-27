@@ -4,7 +4,7 @@ _How to run, test, measure and release._ (Layer 3 reference.)
 
 - Kaimon: `start_session(project_path = "C:/Users/Nicola/.julia/dev/FinancialClosedForms")`; `kaimon.toml` pins the
   Julia series.
-- Tests: `Pkg.test()` (CI: Julia lts and 1 on ubuntu, with the LocalRegistry added); GPU tests by hand,
+- Tests: `Pkg.test()` (CI: Julia 1, the latest release, on ubuntu, with the LocalRegistry added); GPU tests by hand,
   `julia --project=test/cuda test/cuda/runtests.jl`.
 - Benchmarks (`benchmark/CONTEXT.md`, D-007): AirspeedVelocity.jl compares `benchmark/benchmarks.jl` with master on every pull request, one comment
   (`Benchmark.yml`); the tables of the docs: `julia --project=benchmark benchmark/docs_tables.jl`.
