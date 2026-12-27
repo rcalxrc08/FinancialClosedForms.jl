@@ -38,7 +38,7 @@ mixture = ShiftedProcess(LogNormalMixture((0.12, 0.35), (0.6,)), -0.3)
 strikes = [80.0, 90.0, 100.0, 110.0, 120.0]
 calls = EuropeanOptionSmile(1.0, strikes, fill(true, 5))
 prices = pricer(mixture, Underlying(100.0), ZeroRate(0.02), AnalyticMethod(), calls)
-blsimpv.(100.0, strikes, 0.02, 1.0, prices)
+blsimpv.(100.0, strikes, 0.02, 1.0, prices, 0.0)
 ```
 
 For ``K \le \alpha F_T``, a strike that the spot cannot go below, the call is always exercised and costs ``e^{-rT}(F_T - K)``, and the put is worthless.

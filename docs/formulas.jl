@@ -62,7 +62,7 @@ function smile_expansion_check()
         h = 0.005 * sqrt(T)
         strikes = 100 .* exp.([-h, 0.0, h])
         prices = pricer(model, FinancialMonteCarlo.Underlying(100.0), ZeroRate(0.0), AnalyticMethod(), EuropeanOptionSmile(T, strikes, fill(true, 3)))
-        a, b, c = blsimpv.(100.0, strikes, 0.0, T, prices)
+        a, b, c = blsimpv.(100.0, strikes, 0.0, T, prices, 0.0)
         found = (b, (c - a) / 2h, T * (a - 2b + c) / h^2)
         T == 0.01 && @assert all(isapprox.(found, (level, slope, curvature); rtol = 1e-2)) "the expansion at T = $T"
         @sprintf("| %g | %.5f | %.5f | %.4f |", T, found...)
