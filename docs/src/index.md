@@ -25,25 +25,6 @@ pricer(model, und, ZeroRate(0.01), MonteCarloConfiguration(2^14, 50), smile) <sp
 </div>
 ```
 
-## What it does
-
-```@raw html
-<p class="fc-section-lede">A model with a closed form is priced exactly by <code>AnalyticMethod</code>, a method of
-<a href="https://github.com/rcalxrc08/FinancialMonteCarlo.jl">FinancialMonteCarlo.jl</a>'s <code>pricer</code>
-interface. The same call prices the model by Monte Carlo or, with
-<a href="https://github.com/rcalxrc08/FinancialFFT.jl">FinancialFFT.jl</a>, by Fourier methods: a caller such as
-<a href="https://rcalxrc08.github.io/FinancialCalibrator.jl/">FinancialCalibrator.jl</a> switches between them by the
-method only, and the numerical methods have exact references to test against.</p>
-<div class="fc-grid fc-grid-3">
-<div class="fc-card"><span class="fc-card-k is-blue">Exact</span><p>The formulas are FinancialToolbox's <code>blsprice</code> and <code>blkprice</code>: no quadrature, no truncation, no simulation. A smile of 100 strikes of a three-component mixture prices in about 30 μs on a laptop.</p></div>
-<div class="fc-card"><span class="fc-card-k">Generic</span><p>Float32 in, Float32 out; dual numbers, Taylor series and traced Reactant numbers go through the same code.</p></div>
-<div class="fc-card"><span class="fc-card-k is-amber">Differentiable</span><p>ForwardDiff, Zygote, Mooncake and Enzyme, on the host and on the GPU. The kernels are straight-line code, so Zygote's pullback is inferred.</p></div>
-<div class="fc-card"><span class="fc-card-k is-blue">On the GPU</span><p>A smile is one broadcast of an isbits kernel over its strikes, one thread per strike, in <code>CudaMode</code>.</p></div>
-<div class="fc-card"><span class="fc-card-k">Consistent with the simulation</span><p>FinancialMonteCarlo simulates the Brigo–Mercurio local volatility of the mixture, whose European prices are these closed forms.</p></div>
-<div class="fc-card"><span class="fc-card-k is-amber">Extensible</span><p>A new closed form is one method for its model: see <a href="adding_a_model/">Adding a model</a>.</p></div>
-</div>
-```
-
 ## Quick start
 
 The package is registered in a private registry, next to the packages it works with:
@@ -59,12 +40,14 @@ A smile of the shifted lognormal mixture, priced exactly and by Monte Carlo:
 ```@example home
 using FinancialClosedForms, FinancialMonteCarlo
 
-und = Underlying(100.0, 0.01)                                         # spot and dividend yield
-model = ShiftedProcess(LogNormalMixture((0.12, 0.35), (0.6,)), -0.3)  # volatilities, weights, shift
+und = Underlying(100.0, 0.01)   # spot and dividend yield
+# volatilities, weights, shift
+model = ShiftedProcess(LogNormalMixture((0.12, 0.35), (0.6,)), -0.3)
 smile = EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
 
 exact = pricer(model, und, ZeroRate(0.02), AnalyticMethod(), smile)
-simulated = pricer(model, und, ZeroRate(0.02), MonteCarloConfiguration(2^14, 50; sampling = SobolMC()), smile)
+paths = MonteCarloConfiguration(2^14, 50; sampling = SobolMC())
+simulated = pricer(model, und, ZeroRate(0.02), paths, smile)
 (exact = exact, simulated = simulated)
 ```
 
@@ -77,6 +60,25 @@ plan = init(AnalyticMethod(), model, und, ZeroRate(0.02))
 solve(plan, smile) == exact
 ```
 
+## The mathematics in short
+
+A European option under Black and Scholes has the price of Black's formula. If the law of the spot at the maturity is a mixture of lognormal laws with weights ``w_j``, the expectation of the payoff is the mixture of the expectations. With a
+shift ``\alpha F_T`` of the spot, ``F_T = S_0 e^{(r - d) T}``,
+
+```math
+C(T, K) = \sum_{j=1}^n w_j\, C_{\text{black}}\!\left((1 - \alpha) F_T,\, K - \alpha F_T,\, r,\, T,\, \eta_j\right).
+```
+
+The implied volatility near the money, for a short maturity, is
+
+```math
+\sigma(T, K) \approx (1 - \alpha)\, m + \frac{\alpha\, m}{2}\, x + \frac{1}{1 - \alpha} \left(\sum_j \frac{w_j}{\eta_j} - \frac1m\right) \frac{x^2}{2T},
+\qquad m = \sum_j w_j \eta_j, \quad x = \log\frac{K}{F_T} :
+```
+
+the mean volatility gives the level, the shift the skew, the spread of the volatilities the convexity. [The lognormal mixture](mixture.md) proves both formulas, the absence of static arbitrage and the local volatility of Brigo and Mercurio
+that FinancialMonteCarlo.jl simulates, and checks them with the package.
+
 ## Models
 
 | Model | FinancialMonteCarlo process | Formula |
@@ -86,5 +88,24 @@ solve(plan, smile) == exact
 | Displaced diffusion | `ShiftedProcess(BlackScholesProcess(σ), α)` | Black on the shifted forward and strike |
 | Shifted lognormal mixture (Brigo–Mercurio) | `ShiftedProcess(LogNormalMixture(η, λ), α)` | the mixture on the shifted forward and strike |
 
-The formulas and the results behind them are in [Models](models.md); the next models are listed in
-[issue #2](https://github.com/rcalxrc08/FinancialClosedForms.jl/issues/2).
+The next models are listed in [issue #2](https://github.com/rcalxrc08/FinancialClosedForms.jl/issues/2).
+
+## What it does
+
+`AnalyticMethod` is a method of FinancialMonteCarlo.jl's `pricer` interface. The same call prices a model by Monte Carlo or, with [FinancialFFT.jl](https://rcalxrc08.github.io/FinancialFFT.jl/), by Fourier methods, so a caller such as
+[FinancialCalibrator.jl](https://rcalxrc08.github.io/FinancialCalibrator.jl/) changes method and nothing else, and the numerical methods have exact prices to be tested against.
+
+- **Exact**: the formulas are FinancialToolbox's `blsprice` and `blkprice`, with no quadrature and no simulation. A smile of 100 strikes of a mixture of three components takes about 12 μs on a laptop.
+- **Generic**: `Float32` in, `Float32` out. Dual numbers, Taylor series and traced Reactant numbers go through the same code.
+- **Differentiable**: ForwardDiff, Zygote, Mooncake and Enzyme, on the host and on the GPU.
+- **On the GPU**: a smile is one broadcast over its strikes, in `CudaMode`.
+- **Extensible**: a new closed form is one method for its model.
+
+```@raw html
+<div class="fc-next">
+<a href="models/"><b>Models</b><span>The formula of each model, its parameters, rates and dividends.</span></a>
+<a href="mixture/"><b>The lognormal mixture</b><span>The theory: price, dynamics, arbitrage, and what each parameter does to the smile.</span></a>
+<a href="adding_a_model/"><b>Adding a model</b><span>One method, and the rules that keep it differentiable everywhere.</span></a>
+<a href="api/"><b>API reference</b><span>Every documented name.</span></a>
+</div>
+```

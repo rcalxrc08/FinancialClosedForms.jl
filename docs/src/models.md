@@ -1,85 +1,59 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 01</span> The formulas and why they hold</p>
+<p class="fc-kicker"><span>Guide</span> What has a closed form</p>
 ```
 
 # Models
 
 ```@raw html
-<p class="fc-page-lede">The models with a closed form, the formula each one uses, and a theorem checked when this site
-is built.</p>
-<div class="fc-meta"><span>Black–Scholes</span><span>lognormal mixtures</span><span>shifted models</span><span class="is-live">checked at build time</span></div>
-<nav class="fc-toc">
-<a href="#Black-and-Scholes"><b>01</b>Black and Scholes</a>
-<a href="#The-shifted-lognormal-mixture"><b>02</b>The shifted lognormal mixture</a>
-<a href="#No-static-arbitrage"><b>03</b>No static arbitrage</a>
-<a href="#Rates-and-dividends"><b>04</b>Rates and dividends</a>
-</nav>
+<p class="fc-page-lede">The models that <code>AnalyticMethod</code> prices, and the formula of each one.</p>
 </div>
 ```
 
+| Model | FinancialMonteCarlo process | Price of a call |
+|:--|:--|:--|
+| Black and Scholes | `BlackScholesProcess(σ)` | ``C_{\text{bs}}(S_0, K, r, T, \sigma, d)``, `blsprice` |
+| Lognormal mixture | `LogNormalMixture(η, λ)` | ``\sum_j w_j\, C_{\text{black}}(F_T, K, r, T, \eta_j)`` |
+| Displaced diffusion | `ShiftedProcess(BlackScholesProcess(σ), α)` | ``C_{\text{black}}((1 - \alpha) F_T, K - \alpha F_T, r, T, \sigma)`` |
+| Shifted lognormal mixture | `ShiftedProcess(LogNormalMixture(η, λ), α)` | ``\sum_j w_j\, C_{\text{black}}((1 - \alpha) F_T, K - \alpha F_T, r, T, \eta_j)`` |
+
+``F_T = S_0 e^{(r - d) T}`` is the forward, and the weights are ``w_j = \lambda_j`` for ``j < n`` and ``w_n = 1 - \sum_{j<n} \lambda_j``. A model that is not in the table needs one method: see [Adding a model](adding_a_model.md).
+
 ## Black and Scholes
 
-`BlackScholesProcess(σ)` is priced by FinancialToolbox's `blsprice(S0, K, r, T, σ, d, isCall)`, with everything but the
-strike fixed once per maturity in a `BlackScholesKernel`. The formula and its derivatives (the Greeks, with their
-ChainRules rules) are documented in [FinancialToolbox.jl](https://rcalxrc08.github.io/FinancialToolbox.jl/pricing/).
+`BlackScholesProcess(σ)` is priced by FinancialToolbox's `blsprice`, with everything but the strike fixed once per maturity in a `BlackScholesKernel`. The formula and its derivatives are documented in
+[FinancialToolbox.jl](https://rcalxrc08.github.io/FinancialToolbox.jl/pricing/).
 
-## The shifted lognormal mixture
+## Lognormal mixtures
 
-The spot is a deterministic shift plus a process ``A`` whose law at each time is a mixture of lognormals:
+The spot is a deterministic shift plus a process whose law is a mixture of lognormals, the model of Brigo and Mercurio. It has a smile, no static arbitrage for any parameters, and a price that is a sum of Black prices:
 
-```math
-S_t = \alpha\, S_0\, e^{(r - d) t} + A_t, \qquad A_0 = (1 - \alpha) S_0,
-\qquad A_T \sim \sum_{j=1}^{n} w_j\, A_0\, e^{(r - d - \eta_j^2 / 2) T + \eta_j \sqrt{T} Z},
+- the volatilities ``\eta_1, \dots, \eta_n > 0`` are the regimes, and the free weights ``\lambda_1, \dots, \lambda_{n-1}`` how likely they are: their spread makes the smile convex;
+- the shift ``\alpha < 1`` gives the skew: with ``\alpha < 0`` the implied volatility falls with the strike.
+
+```@example models
+using FinancialClosedForms, FinancialMonteCarlo, FinancialToolbox
+
+mixture = ShiftedProcess(LogNormalMixture((0.12, 0.35), (0.6,)), -0.3)
+strikes = [80.0, 90.0, 100.0, 110.0, 120.0]
+prices = pricer(mixture, Underlying(100.0), ZeroRate(0.02), AnalyticMethod(), EuropeanOptionSmile(1.0, strikes))
+blsimpv.(100.0, strikes, 0.02, 1.0, prices)
 ```
 
-with ``Z`` standard normal, volatilities ``\eta_j > 0`` and weights ``w_j = \lambda_j`` for ``j < n``,
-``w_n = 1 - \sum_{j<n} \lambda_j``. In FinancialMonteCarlo it is `ShiftedProcess(LogNormalMixture(η, λ), α)`, the
-``n`` volatilities and the ``n - 1`` free weights as tuples and the shift ``\alpha < 1``. `LogNormalMixture` alone is
-the mixture with no shift, and `ShiftedProcess(BlackScholesProcess(σ), α)` the displaced diffusion, a mixture of one
-component. Brigo and Mercurio show that a local volatility ``\sigma(t, A_t)`` exists for which ``A`` has exactly these
-marginals: the model is a diffusion, and FinancialMonteCarlo simulates it, so its Monte Carlo prices of European
-options converge to the closed form (FinancialCalibrator's documentation checks Dupire's formula on it).
+For ``K \le \alpha F_T``, a strike that the spot cannot go below, the call is always exercised and costs ``e^{-rT}(F_T - K)``, and the put is worthless.
 
-A European option on ``S`` is an option on ``A`` struck at ``\kappa = K - \alpha F_T``, ``F_T = S_0 e^{(r - d) T}``,
-and the mixture passes through the expectation: its price is the mixture of Black prices,
-
-```math
-C(K, T) = \sum_{j=1}^{n} w_j\, C_{\text{black}}\!\left((1 - \alpha) F_T, \kappa, r, T, \eta_j\right),
-```
-
-and the same for a put. For ``\kappa \le 0`` (a positive shift and a strike below it) the call is always exercised,
-``C = e^{-rT}(F_T - K)``, and the put is worthless. The kernel computes the shift, the forward and the weights once
-per maturity, then one `blkprice` per component and strike; the number of components is a type parameter, so the sum
-is unrolled at compile time.
-
-## No static arbitrage
-
-By Breeden and Litzenberger, the risk-neutral density of ``S_T`` at ``K`` is the second derivative of the call price in
-the strike:
-
-```math
-p_{S_T}(K) = e^{rT}\, \frac{\partial^2 C}{\partial K^2}(K, T).
-```
-
-Applied to the closed form above it must give the mixture of the lognormal densities ``p_j`` of the components of
-``A_T`` at ``\kappa = K - \alpha F_T``, a nonnegative density that integrates to one: the prices are decreasing and
-convex in the strike, for every parameter, and the model is free of static arbitrage with no constraint beyond the
-signs of ``\eta`` and ``\lambda``. This site checks it when it is built: the mixture of FinancialToolbox's `blkprice` is
-traced with a symbolic strike by [Symbolics.jl](https://github.com/JuliaSymbolics/Symbolics.jl), its price checked
-against `pricer` with `AnalyticMethod`, and differentiated twice exactly. For volatilities 15% and 35%, weights 0.6 and
-0.4, shift ``\alpha = -0.2``, ``r = 2\%``, ``d = 1\%``, ``T = 1``:
-
-```@eval
-Main.DocumentationFormulas.breeden_litzenberger_check()
-```
+[The lognormal mixture](mixture.md) has the derivation of the price, the diffusion behind it, and what each parameter does to the smile, with the proofs. The kernel computes the shift, the forward and the weights once per maturity, then
+one `blkprice` per component and strike. The number of components is a type parameter, so the sum is unrolled at compile time.
 
 ## Rates and dividends
 
-The rate and the dividend are curves (FinancialMonteCarlo's `ZeroRate` and `Underlying`): the closed forms use their
-flat equivalents over the maturity, ``r = \frac{1}{T}\int_0^T r_s\, ds`` and likewise ``d``, which is exact for European
-options. `strike_pricer(model, und, zero_rate, T, K)` returns the price of one maturity as a function of the strike,
-with these rates fixed, for a caller that loops over the strikes itself: the prices of the kernel, within a few ulps
-of those of `pricer` on host arrays, where Black and Scholes and the mixtures broadcast FinancialToolbox's `blsprice`
-and `blkprice` themselves, so that they vectorize (the mixtures from 32 strikes on: below, the broadcasts cost more to
-differentiate than they save).
+The rate and the dividend are curves (FinancialMonteCarlo's `ZeroRate` and `Underlying`). The closed forms use their flat equivalents over the maturity,
+
+```math
+r = \frac1T \int_0^T r_s\, ds, \qquad d = \frac1T \int_0^T d_s\, ds,
+```
+
+which is exact for European options: only the forward and the discount enter their price.
+
+`strike_pricer(model, und, zero_rate, T, K)` returns the price of one maturity as a function of the strike, with these rates fixed, for a caller that loops over the strikes itself. Its prices are those of the kernel, within a few ulps of
+those of `pricer`, which on host arrays broadcasts the formulas so that they vectorize.

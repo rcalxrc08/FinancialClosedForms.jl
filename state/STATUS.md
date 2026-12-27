@@ -5,6 +5,9 @@ an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
+Documentation (2026-12-28): the design shared by the packages, and a theory page on the lognormal mixture (`docs/src/mixture.md`): price, static arbitrage, the diffusion of Brigo and Mercurio with the check of Dupire's formula that was in
+FinancialCalibrator's docs, and the expansion of the smile at the money, each proved and checked at build time.
+
 Unreleased (2026-12-28): Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, CI runs Julia 1.
 
 0.1.7 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147), D-008: a closed form is one method, `analytic_kernel`; the number type of the prices
