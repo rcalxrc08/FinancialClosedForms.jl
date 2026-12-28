@@ -137,7 +137,7 @@ const FCF = FinancialClosedForms
                 # the flags as a BitVector (as FinancialCalibrator builds them) and as a Vector{Bool}: both host smiles
                 @test smile isa FCF.HostSmile
                 @test FinancialMonteCarlo.EuropeanOptionSmile(Tm, strikes, Vector{Bool}(strikes .>= S0p)) isa FCF.HostSmile
-                @test FCF.mixture_broadcasts(smile) == (length(strikes) >= FCF.MIXTURE_BROADCAST_MIN_STRIKES)
+                @test FCF.mixture_broadcasts(smile.K) == (length(strikes) >= FCF.MIXTURE_BROADCAST_MIN_STRIKES)
                 for model in (BlackScholesProcess(Tp(0.2)), LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), ShiftedProcess(LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), Tp(0.2)), ShiftedProcess(BlackScholesProcess(Tp(0.2)), Tp(-0.1)))
                     prices = @inferred pricer(model, undp, zrp, AnalyticMethod(), smile)
                     @test prices isa Vector{Tp}
