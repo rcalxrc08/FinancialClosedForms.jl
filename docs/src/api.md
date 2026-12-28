@@ -21,6 +21,7 @@ FinancialClosedForms
 AnalyticMethod
 FinancialClosedForms.pricer
 FinancialClosedForms.strike_pricer
+FinancialClosedForms.quote_prices
 ```
 
 ## Kernels

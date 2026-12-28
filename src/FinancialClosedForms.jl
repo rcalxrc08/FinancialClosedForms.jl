@@ -19,6 +19,8 @@ include("01_method/analytic_method.jl")
 include("02_models/black_scholes.jl")
 include("02_models/lognormal_mixture.jl")
 include("02_models/shifted.jl")
+# 03: the quotes of several maturities in one broadcast
+include("03_quotes/quote_prices.jl")
 
 export AnalyticMethod
 

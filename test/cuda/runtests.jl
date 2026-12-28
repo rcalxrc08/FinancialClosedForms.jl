@@ -38,4 +38,26 @@ CUDA.allowscalar(false)
         @test Mooncake.value_and_gradient!!(cache, f_device, x0)[2][2] ≈ reference rtol = 1e-10
         @test Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(f_device), x0)[1] ≈ reference rtol = 1e-10
     end
+    # the quotes of several maturities in one kernel
+    @testset "quote_prices, $name" for ((name, model), (_, x0)) in zip(models, x0s)
+        K, isCall, n = repeat(strikes, 2), repeat(strikes .>= 100, 2), length(strikes)
+        r, d, T = repeat([0.01, 0.02], inner = n), repeat([0.02, 0.0], inner = n), repeat([0.5, 1.5], inner = n)
+        market, device_market = (K, r, d, T, isCall), map(CuArray, (K, r, d, T, isCall))
+        on_device = FinancialClosedForms.quote_prices(model(x0), 100.0, device_market...)
+        @test on_device isa CuVector{Float64}
+        @test Array(on_device) ≈ FinancialClosedForms.quote_prices(model(x0), 100.0, market...) rtol = 1e-12
+        # in the numbers of the model and in the spot
+        prices(x, (K, r, d, T, isCall)) = FinancialClosedForms.quote_prices(model(x), x[end], K, r, d, T, isCall)
+        f(x, market) = sum(abs2, prices(x, market))
+        x1 = [x0; 100.0]
+        reference = ForwardDiff.gradient(x -> f(x, market), x1)
+        f_device(x) = f(x, device_market)
+        @test ForwardDiff.gradient(f_device, x1) ≈ reference rtol = 1e-10
+        @test Zygote.gradient(f_device, x1)[1] ≈ reference rtol = 1e-10
+        cache = Mooncake.prepare_gradient_cache(f_device, x1)
+        @test Mooncake.value_and_gradient!!(cache, f_device, x1)[2][2] ≈ reference rtol = 1e-10
+        # a plain sum: Enzyme has a rule for it on the device, and none for sum(abs2, prices)
+        reference = ForwardDiff.gradient(x -> sum(prices(x, market)), x1)
+        @test Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(x -> sum(prices(x, device_market))), x1)[1] ≈ reference rtol = 1e-10
+    end
 end
