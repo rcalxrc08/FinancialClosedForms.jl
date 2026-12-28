@@ -5,7 +5,7 @@ an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
-0.1.8 (unreleased, 2026-12-28): `quote_prices`, the quotes of several maturities in one broadcast, for the loss of FinancialCalibrator (D-009). GPU suite 26/26. The Enzyme rule of the device leaves a constant
+0.1.8 (2026-12-28, LocalRegistry), PR #20: `quote_prices`, the quotes of several maturities in one broadcast, for the loss of FinancialCalibrator (D-009). GPU suite 26/26. The Enzyme rule of the device leaves a constant
 array alone under `set_runtime_activity`, as rcalxrc08/FinancialToolbox.jl#133. Julia 1.10 dropped (the author's choice, 2026-12-27): the compat floor is 1.11, CI runs Julia 1.
 
 0.1.7 (2026-12-26, LocalRegistry), on FinancialMonteCarlo 0.13 (its #147), D-008: a closed form is one method, `analytic_kernel`; the number type of the prices
