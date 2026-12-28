@@ -10,8 +10,12 @@ _What each backend needs from the kernel._ (Layer 3 reference.)
 | Enzyme | the kernel as plain code | not tested here (FinancialCalibrator#41 lists the combinations) |
 | Reactant | traced parameters; `check_shift` skipped on traced values | — |
 
+An input may carry derivatives alone, the others plain floats (#15, D-010): no number is converted to the type of another one unless that type holds its
+derivatives, and the type of the prices is promoted with every input. The gradient of all the inputs at once does not test it: there they have one type. A curve
+integrates in its own type, so the flat rate goes through `as_rate`: a plain float takes the type of the spot and of the maturity, a dual rate on a plain spot stays as it is.
+
 Checks: `test/runtests.jl` (the Zygote pullback of the kernel inferred and equal to ForwardDiff; Zygote and Mooncake
-gradients of a smile against ForwardDiff; Zygote, Mooncake and Enzyme through a plan), `test/cuda/runtests.jl` (device, local).
+gradients of a smile against ForwardDiff; Zygote, Mooncake and Enzyme through a plan; every input alone with every backend and number type), `test/cuda/runtests.jl` (device, local).
 
 The stateless rule is a workaround: remove it when Mooncake differentiates the fields of a broadcast callable on CUDA.
 Zygote's device broadcast infers dual numbers for at most 10 arguments, and a mixture of N components has 2N + 6, so the

@@ -5,6 +5,9 @@ an agent reads first._ Updated: 2026-12-28
 
 ## Current focus
 
+#15 (branch `claude/rate-dividend-derivatives`, not released): the derivative of `pricer` in the rate or in the dividend yield alone, which threw a MethodError (D-010). Not run on a GPU
+yet: `test/cuda` before the merge. After the release FinancialFFT can drop its workaround (`reference_price` in `src/05_methods/control_variate.jl`).
+
 Documentation (2026-12-28): the design shared by the packages, and a theory page on the lognormal mixture (`docs/src/mixture.md`): price, static arbitrage, the diffusion of Brigo and Mercurio with the check of Dupire's formula that was in
 FinancialCalibrator's docs, and the expansion of the smile at the money, each proved and checked at build time.
 

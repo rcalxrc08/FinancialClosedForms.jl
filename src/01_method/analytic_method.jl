@@ -63,13 +63,21 @@ function strike_pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMon
     S0 = und.S0
     # the curves may integrate in a wider type than the model (e.g. Float64 for a Float32 model)
     FT = float(promote_type(typeof(S0), typeof(T)))
-    r = FT(FinancialMonteCarlo.integral(zero_rate.r, T) / T)
-    d = FT(FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T) / T)
-    # the number type of the parameters is inferred, so the price is too, even when the kernel is not
-    PT = float(promote_type(FinancialMonteCarlo.number_type(model), FT, K))
+    r = as_rate(FT, FinancialMonteCarlo.integral(zero_rate.r, T) / T)
+    d = as_rate(FT, FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T) / T)
+    # the number type of the parameters is inferred, so the price is too, even when the kernel is not; those of the rates count: they may be the only
+    # ones that carry derivatives (#15)
+    PT = float(promote_type(FinancialMonteCarlo.number_type(model), FT, K, typeof(r), typeof(d)))
     kernel = analytic_kernel(model, S0, r, d, T)
     return PriceAs{PT, typeof(kernel)}(kernel)
 end
+
+# A flat rate in the number type FT of the spot and of the maturity, unless it carries derivatives that FT does not hold: then as it is, since a dual
+# number cannot be converted to a float (#15). The plain numbers by name, not AbstractFloat: Mooncake's NDual is an AbstractFloat with derivatives.
+as_rate(::Type{FT}, x::Union{Base.IEEEFloat, BigFloat, Rational}) where {FT} = FT(x)
+as_rate(::Type{FT}, x) where {FT} = holds_derivatives(FT, typeof(x)) ? convert(FT, x) : x
+# Whether the promotion with X changes at most the precision of FT: in Float64, the promotion with X changes nothing. A constant for the compiler.
+holds_derivatives(::Type{FT}, ::Type{X}) where {FT, X} = promote_type(FT, Float64, X) === promote_type(FT, Float64)
 
 # The prices have the type computed by `pricer`. The number of components of a mixture is in the type of the model
 # (FinancialMonteCarlo's LogNormalMixture holds tuples), so the kernel and its call are inferred: no assertion (FinancialCalibrator#35).

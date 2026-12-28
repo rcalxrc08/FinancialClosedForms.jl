@@ -112,3 +112,16 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
 - **Consequences:** the device rules seed the numbers of a model, not of a kernel: a model whose fields are numbers, tuples of numbers or a model needs nothing. The cotangent
   of a model is built without its constructor (`kernel_cotangent`), as the derivative in a volatility may be zero or negative.
 - **Status:** active
+
+## D-010 (2026-12-28, #15) A rate that carries derivatives is not converted
+
+- **Decision:** `pricer` converts the flat rate and the flat dividend yield to the number type of the spot and of the maturity, `FT`, only if `FT` holds their derivatives (`as_rate`):
+  a plain number always, by its type (`Base.IEEEFloat`, `BigFloat`, `Rational`), any other one when promoting it changes at most the precision of `FT`. Otherwise the rate stays as it
+  is. The type of the prices is promoted with those of the rates.
+- **Why:** the conversion is there for a curve that integrates in Float64 with a Float32 model. With a plain spot and maturity it threw on a rate that alone carries derivatives (`Float64(::Dual)`).
+- **Consequences:** a dual rate in Float64 on a Float32 model and a plain spot gives a price in Float64: there is no generic way to change the precision inside a dual number. On a spot that carries
+  the same derivatives in Float32 it still gives Float32. `quote_prices` converts nothing and promotes the types of its arrays: the same types, but for a plain Float64 rate on a Float32 model (Float64 there,
+  Float32 from `pricer`), as the caller builds those arrays in the type it wants.
+- **Alternatives:** converting every `AbstractFloat` and nothing else (the proposal of #15): Mooncake's `NDual` is an `AbstractFloat` that carries derivatives, and a Float32 dual spot with a curve on Float64 times would
+  give prices in Float64, which were in Float32.
+- **Status:** active
