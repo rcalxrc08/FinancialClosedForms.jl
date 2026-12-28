@@ -85,6 +85,8 @@ function shifted_mixture_prices(F, shift, σ, w, K, r, T, isCall)
     positive = κ .> 0
     κ⁺ = ifelse.(positive, κ, one.(κ))
     mixture = mixture_prices(F, κ⁺, r, T, σ, w, isCall)
-    return select_price.(positive, mixture, exp.(-r .* T) .* (isCall .* (F .- κ)))
+    # out of the broadcast below, which would compute the exponential of a smile again at every strike
+    discount = exp.(-r .* T)
+    return select_price.(positive, mixture, discount .* (isCall .* (F .- κ)))
 end
 
