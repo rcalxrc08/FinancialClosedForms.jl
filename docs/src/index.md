@@ -13,9 +13,10 @@ Fourier methods: generic in the number type, differentiable by every AD backend,
 <a class="fc-btn fc-btn-primary" href="#Quick-start">Get Started <span aria-hidden="true">→</span></a>
 <a class="fc-btn" href="https://github.com/rcalxrc08/FinancialClosedForms.jl">View on GitHub</a>
 </nav>
-<pre class="fc-hero-code"><code><span class="k">model</span> = ShiftedProcess(LogNormalMixture((0.12, 0.35), (0.6,)), -0.3)
-pricer(model, und, ZeroRate(0.01), AnalyticMethod(), smile)              <span class="c"># exact</span>
-pricer(model, und, ZeroRate(0.01), MonteCarloConfiguration(2^14, 50), smile) <span class="c"># simulated</span></code></pre>
+<pre class="fc-hero-code"><code><span class="k">mixture</span> = LogNormalMixture((0.12, 0.35), (0.6,))
+<span class="k">model</span> = ShiftedProcess(mixture, -0.3)
+<span class="k">method</span> = AnalyticMethod()  <span class="c"># or a Monte Carlo</span>
+pricer(model, und, rate, method, smile)</code></pre>
 </div>
 <figure class="fc-hero-figure">
 <img src="assets/figures/smiles-dark.svg" alt="Implied volatility of the closed-form prices of Black and Scholes and of the shifted lognormal mixture for three shifts">
