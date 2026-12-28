@@ -184,6 +184,38 @@ const FCF = FinancialClosedForms
         end
     end
 
+    @testset "quote_prices: the smiles of several maturities in one broadcast" begin
+        maturities, rates, dividends = [0.25, 1.0, 2.5], [0.01, 0.02, 0.025], [0.03, 0.01, 0.0]
+        # few quotes (the kernel) and more than MIXTURE_BROADCAST_MIN_STRIKES (the broadcasts of the formulas), strikes below the shift too
+        for Tp in (Float32, Float64), strikes in (Tp[80, 95, 110], Tp.(collect(10.0:12.0:190.0)))
+            n = length(strikes)
+            flags = strikes .>= 100
+            K, isCall = repeat(strikes, 3), repeat(flags, 3)
+            of_quotes(x) = repeat(Tp.(x), inner = n)
+            for model in (BlackScholesProcess(Tp(0.2)), LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), ShiftedProcess(LogNormalMixture(Tp.((0.15, 0.3)), Tp.((0.6,))), Tp(0.2)), ShiftedProcess(BlackScholesProcess(Tp(0.2)), Tp(-0.1)))
+                prices = @inferred FCF.quote_prices(model, Tp(S0), K, of_quotes(rates), of_quotes(dividends), of_quotes(maturities), isCall)
+                @test prices isa Vector{Tp}
+                by_maturity = reduce(vcat, [pricer(model, FinancialMonteCarlo.Underlying(Tp(S0), Tp(dividends[i])), ZeroRate(Tp(rates[i])), AnalyticMethod(), FinancialMonteCarlo.EuropeanOptionSmile(Tp(maturities[i]), strikes, flags)) for i = 1:3])
+                @test prices ≈ by_maturity rtol = 50 * eps(Tp)
+            end
+        end
+        # the derivatives, in the numbers of the model, in the spot and in the vectors
+        models = (x -> BlackScholesProcess(x[1]), x -> ShiftedProcess(LogNormalMixture((x[1], x[2]), (x[3],)), x[4]))
+        for strikes in ([80.0, 95.0, 110.0], collect(60.0:6.0:150.0)), model in models
+            n = length(strikes)
+            K, isCall = repeat(strikes, 3), repeat(strikes .>= 100, 3)
+            of_quotes(x) = x[repeat(1:3, inner = n)]
+            f(x) = sum(abs2, FCF.quote_prices(model(x), x[5], K .* x[6], of_quotes(x[7:9]), of_quotes(x[10:12]), of_quotes(x[13:15]), isCall))
+            x0 = [0.2, 0.3, 0.4, -0.1, S0, 1.0, rates..., dividends..., maturities...]
+            reference = ForwardDiff.gradient(f, x0)
+            @test Zygote.gradient(f, x0)[1] ≈ reference rtol = 1e-12
+            for backend in (AutoMooncake(; config = nothing), AutoEnzyme(; mode = Enzyme.Reverse, function_annotation = Enzyme.Const), AutoEnzyme(; mode = Enzyme.Forward, function_annotation = Enzyme.Const))
+                @test DI.gradient(f, backend, x0) ≈ reference rtol = 1e-12
+            end
+        end
+        @test_throws MethodError FCF.quote_prices(VarianceGammaProcess(0.2, -0.03, 0.16), S0, [100.0], [0.01], [0.0], [1.0], [true])
+    end
+
     @testset "a model without closed form" begin
         smile = FinancialMonteCarlo.EuropeanOptionSmile(T, [100.0], [true])
         @test_throws MethodError pricer(VarianceGammaProcess(0.2, -0.03, 0.16), und, zr, AnalyticMethod(), smile)

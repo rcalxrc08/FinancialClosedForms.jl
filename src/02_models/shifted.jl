@@ -7,6 +7,8 @@ const LognormalMixtureModel = Union{BlackScholesProcess, LogNormalMixture}
 
 mixture_volatilities(model::BlackScholesProcess) = (model.σ,)
 mixture_component_weights(model::BlackScholesProcess) = (one(model.σ),)
+mixture_volatilities(model::ShiftedProcess{<:LognormalMixtureModel}) = mixture_volatilities(model.model)
+mixture_component_weights(model::ShiftedProcess{<:LognormalMixtureModel}) = mixture_component_weights(model.model)
 
 # A DomainError thrown from a function of its own, out of the inlined code
 @noinline throw_domain_error(value, msg) = throw(DomainError(value, msg))
@@ -19,5 +21,5 @@ function analytic_kernel(model::ShiftedProcess{<:LognormalMixtureModel}, S0, r, 
     α = model.α
     check_shift(α)
     F = S0 * exp((r - d) * T)
-    return LognormalMixtureKernel((1 - α) * F, α * F, mixture_volatilities(model.model), mixture_component_weights(model.model), r, T)
+    return LognormalMixtureKernel((1 - α) * F, α * F, mixture_volatilities(model), mixture_component_weights(model), r, T)
 end

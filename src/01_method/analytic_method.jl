@@ -100,25 +100,40 @@ prices_of_type(::Type{P}, prices::AbstractArray{P}) where {P} = prices
 prices_of_type(::Type{P}, prices::AbstractArray) where {P} = convert.(P, prices)
 prices_type(::PriceAs{PT}) where {PT} = PT
 
-# The numbers of a kernel as leaves (#7): a number field is one leaf, a tuple of numbers one leaf per element, in field
-# order. The device rules of the AD extensions seed every leaf as a dual number, price the smile once on the duals and
-# read every derivative from them: generic over the kernels, no rule per model.
+# The numbers of a kernel, or of a model, as leaves (#7): a number field is one leaf, a tuple of numbers one leaf per element, a model
+# (that of a ShiftedProcess) its own leaves, in field order. The device rules of the AD extensions seed every leaf as a dual number, price once
+# on the duals and read every derivative from them: generic over the kernels and the models, no rule per model.
 field_leaf_count(::Type{<:Number}) = 1
 field_leaf_count(::Type{<:NTuple{N, Number}}) where {N} = N
+field_leaf_count(::Type{M}) where {M <: FinancialMonteCarlo.BaseProcess} = kernel_leaf_count(M)
 # generated: a constant, so that Val(count) is inferred
 @generated kernel_leaf_count(::Type{K}) where {K} = sum(field_leaf_count, fieldtypes(K); init = 0)
-# The kernel rebuilt with every leaf x replaced by f(x, j), j its position: generated, so that j is a constant.
-@generated function map_kernel_leaves(f, k::K) where {K}
+# f on the leaves of a model inside another one, whose first leaf comes after J others: a callable, as the code of a generated function has no closure.
+struct LeavesAfter{J, F}
+    f::F
+end
+LeavesAfter{J}(f::F) where {J, F} = LeavesAfter{J, F}(f)
+(l::LeavesAfter{J})(x, j) where {J} = l.f(x, J + j)
+# One expression per field of K, every leaf x replaced by f(x, j), j its position; `rebuild` is the function that does it for a model inside K.
+function rebuilt_fields(rebuild::Symbol, K)
     args = Any[]
     j = 0
     for (i, T) in enumerate(fieldtypes(K))
         if T <: Number
             j += 1
             push!(args, :(f(getfield(k, $i), $j)))
+        elseif T <: FinancialMonteCarlo.BaseProcess
+            push!(args, :($rebuild(LeavesAfter{$j}(f), getfield(k, $i))))
+            j += kernel_leaf_count(T)
         else
             push!(args, Expr(:tuple, (:(f(getfield(k, $i)[$m], $(j + m))) for m = 1:fieldcount(T))...))
             j += fieldcount(T)
         end
     end
-    return :($(Base.typename(K).wrapper)($(args...)))
+    return args
 end
+# The kernel (or the model) rebuilt with every leaf x replaced by f(x, j): generated, so that j is a constant.
+@generated map_kernel_leaves(f, k::K) where {K} = :($(Base.typename(K).wrapper)($(rebuilt_fields(:map_kernel_leaves, K)...)))
+# Its cotangent, of the type of k, from the cotangents f(x, j) of the leaves, each of the type of x. Not through the constructor of a model, which
+# checks its domain: the derivative in a volatility may be zero or negative.
+@generated kernel_cotangent(f, k::K) where {K} = Expr(:new, K, rebuilt_fields(:kernel_cotangent, K)...)

@@ -16,7 +16,8 @@
   vectorizes (`analytic_prices(PT, kernel, ::HostSmile)`, `as_prices`; D-004, #3); GPU and traced arrays keep the kernel
   (`kernel_prices`, the broadcast of `PriceAs`), and so do the mixtures below 32 strikes (#5).
 - A kernel's fields are numbers or tuples of numbers: the device rules of Mooncake and Enzyme seed them generically
-  (`kernel_leaf_count`, `map_kernel_leaves`, #7, D-005); a new kernel joins the `Union` of those rules.
+  (`kernel_leaf_count`, `map_kernel_leaves`, #7, D-005) and return their cotangent with `kernel_cotangent`, which does not call the constructor of a model: it
+  would check its domain. A new kernel joins the `Union` of those rules.
 
 ## Outputs
 

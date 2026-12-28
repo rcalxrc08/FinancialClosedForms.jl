@@ -64,7 +64,7 @@ end
 # 54 μs instead of 104, Mooncake's 7.6 instead of 9.9; from 32 strikes the broadcasts price 2.6× faster, Enzyme's
 # gradient 2.4×, Mooncake's within 11%, Zygote's 1.3× slower up to 64 strikes (1.3× faster on 256).
 const MIXTURE_BROADCAST_MIN_STRIKES = 32
-mixture_broadcasts(opt::HostSmile) = length(opt.K) >= MIXTURE_BROADCAST_MIN_STRIKES
+mixture_broadcasts(strikes) = length(strikes) >= MIXTURE_BROADCAST_MIN_STRIKES
 ChainRulesCore.@non_differentiable mixture_broadcasts(::Any)
 @generated function mixture_prices(F, κ, r, T, σ::NTuple{N, Any}, w::NTuple{N, Any}, isCall) where {N}
     ex = :(w[$N] .* blkprice.(F, κ, r, T, σ[$N], isCall))
@@ -76,12 +76,15 @@ end
 # the mixture where κ > 0, the forward elsewhere, in one type (`promote`, as the kernel)
 @inline select_price(positive, mixture, linear) = ifelse(positive, promote(mixture, linear)...)
 function analytic_prices(::Type{PT}, k::LognormalMixtureKernel, opt::HostSmile) where {PT}
-    mixture_broadcasts(opt) || return kernel_prices(PT, k, opt)
-    κ = opt.K .- k.shift
+    mixture_broadcasts(opt.K) || return kernel_prices(PT, k, opt)
+    return as_prices(PT, shifted_mixture_prices(k.F, k.shift, k.σ, k.w, opt.K, k.r, k.T, opt.isCall))
+end
+# The forward, the shift, the rate and the maturity are numbers for a smile, vectors for the quotes of several maturities (quote_prices.jl)
+function shifted_mixture_prices(F, shift, σ, w, K, r, T, isCall)
+    κ = K .- shift
     positive = κ .> 0
     κ⁺ = ifelse.(positive, κ, one.(κ))
-    mixture = mixture_prices(k.F, κ⁺, k.r, k.T, k.σ, k.w, opt.isCall)
-    discount = exp(-k.r * k.T)
-    return as_prices(PT, select_price.(positive, mixture, discount .* (opt.isCall .* (k.F .- κ))))
+    mixture = mixture_prices(F, κ⁺, r, T, σ, w, isCall)
+    return select_price.(positive, mixture, exp.(-r .* T) .* (isCall .* (F .- κ)))
 end
 
