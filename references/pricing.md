@@ -21,8 +21,8 @@ Files of `src/` (included in this order):
 
 A model with a closed form defines `analytic_kernel(model, S0, r, d, T)`: an isbits callable `(K, isCall) -> price`, with `r` and `d` the flat rates
 over `T`; everything independent of the strike is computed once, in the kernel. The type of the prices is the
-`number_type` of the model, read from the types of its fields (FinancialMonteCarlo 0.13), promoted with the market and
-the strikes: it is inferred, so `pricer` is inferred even when the kernel is not.
+`number_type` of the model, read from the types of its fields (FinancialMonteCarlo 0.13), promoted with the market, the
+flat rates and the strikes: it is inferred, so `pricer` is inferred even when the kernel is not.
 
 FinancialMonteCarlo simulates the Brigo–Mercurio local volatility for the shifted mixture, whose European prices are
 these closed forms (checked in `test/runtests.jl`).

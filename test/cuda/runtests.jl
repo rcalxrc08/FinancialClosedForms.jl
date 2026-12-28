@@ -38,6 +38,22 @@ CUDA.allowscalar(false)
         @test Mooncake.value_and_gradient!!(cache, f_device, x0)[2][2] ≈ reference rtol = 1e-10
         @test Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(f_device), x0)[1] ≈ reference rtol = 1e-10
     end
+    # an input that alone carries derivatives, the others plain floats (#15). Without Enzyme, which the tests of the CPU cover: it takes minutes to compile each
+    # of these on the device, where constant arrays next to an active number need the runtime activity.
+    @testset "one input alone, $name, $input" for ((name, model), (_, x0)) in zip(models, x0s), (input, i) in ("spot" => 1, "rate" => 2, "dividend" => 3, "maturity" => 4)
+        point = [100.0, 0.01, 0.02, 1.5]
+        cuda = AnalyticMethod(; mode = FinancialMonteCarlo.CudaMode())
+        function total(v, method, K, isCall)
+            S0, r, d, T = ntuple(j -> j == i ? v : point[j], 4)
+            return sum(pricer(model(x0), FinancialMonteCarlo.Underlying(S0, d), ZeroRate(r), method, FinancialMonteCarlo.EuropeanOptionSmile(T, K, isCall)))
+        end
+        f_device(v) = total(v, cuda, device.K, device.isCall)
+        reference = ForwardDiff.derivative(v -> total(v, AnalyticMethod(), strikes, strikes .>= 100), point[i])
+        @test ForwardDiff.derivative(f_device, point[i]) ≈ reference rtol = 1e-10
+        @test Zygote.gradient(f_device, point[i])[1] ≈ reference rtol = 1e-10
+        cache = Mooncake.prepare_gradient_cache(f_device, point[i])
+        @test Mooncake.value_and_gradient!!(cache, f_device, point[i])[2][2] ≈ reference rtol = 1e-10
+    end
     # the quotes of several maturities in one kernel
     @testset "quote_prices, $name" for ((name, model), (_, x0)) in zip(models, x0s)
         K, isCall, n = repeat(strikes, 2), repeat(strikes .>= 100, 2), length(strikes)

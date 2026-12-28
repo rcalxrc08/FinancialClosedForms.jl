@@ -11,10 +11,11 @@
 ## Process
 
 - `pricer` turns the curves into flat rates over the maturity, moves the strikes to the mode of the method, computes
-  the price type (`number_type` of the model, the market and the strikes) and broadcasts the kernel of the model over the strikes. On host arrays
+  the price type (`number_type` of the model, the market, the flat rates and the strikes) and broadcasts the kernel of the model over the strikes. On host arrays
   (`HostSmile`) a model may instead broadcast its FinancialToolbox formulas themselves, which FinancialToolbox ≥ 0.8.4
   vectorizes (`analytic_prices(PT, kernel, ::HostSmile)`, `as_prices`; D-004, #3); GPU and traced arrays keep the kernel
   (`kernel_prices`, the broadcast of `PriceAs`), and so do the mixtures below 32 strikes (#5).
+- A flat rate takes the number type of the spot and of the maturity, unless it carries derivatives that this type does not hold (`as_rate`, D-010, #15).
 - A kernel's fields are numbers or tuples of numbers: the device rules of Mooncake and Enzyme seed them generically
   (`kernel_leaf_count`, `map_kernel_leaves`, #7, D-005) and return their cotangent with `kernel_cotangent`, which does not call the constructor of a model: it
   would check its domain. A new kernel joins the `Union` of those rules.

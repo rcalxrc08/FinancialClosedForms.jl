@@ -9,6 +9,7 @@ using Enzyme
 using ADTypes
 import DifferentiationInterface as DI
 using Aqua
+import DualNumbers, HyperDualNumbers, TaylorSeries
 
 const FCF = FinancialClosedForms
 
@@ -214,6 +215,124 @@ const FCF = FinancialClosedForms
             end
         end
         @test_throws MethodError FCF.quote_prices(VarianceGammaProcess(0.2, -0.03, 0.16), S0, [100.0], [0.01], [0.0], [1.0], [true])
+    end
+
+    # #15: the rate or the dividend yield alone threw a MethodError, hidden by the gradient of every input at once. Here every input carries derivatives
+    # alone, the others plain floats: x = (spot, rate, dividend yield, maturity, factor of the strikes, parameters of the model...).
+    @testset "the derivative in each input alone (#15)" begin
+        short, long = [10.0, 80.0, 95.0, 110.0], [10.0; collect(60.0:3.0:159.0)]
+        spreads, tenors = [0.0, 0.004, 0.01], [0.25, 1.0, 2.0]
+        # every path of pricer and of quote_prices: an option (call and put), and a smile of puts and calls that takes the kernel, or the broadcasts of the
+        # formulas; 10 is below the shift of the shifted models. The quotes of three maturities have a rate, a dividend yield and a maturity each.
+        @test !FCF.mixture_broadcasts(repeat(short, 3)) && FCF.mixture_broadcasts(long)
+        smile_prices(m, S, r, d, T, strikes, scale) = pricer(m, FinancialMonteCarlo.Underlying(S, d), ZeroRate(r), AnalyticMethod(), FinancialMonteCarlo.EuropeanOptionSmile(T, strikes .* scale, strikes .>= 100))
+        option_price(m, S, r, d, T, isCall, scale) = pricer(m, FinancialMonteCarlo.Underlying(S, d), ZeroRate(r), AnalyticMethod(), FinancialMonteCarlo.EuropeanOption(T, 105.0 * scale, isCall))
+        pricer_prices(m, S, r, d, T, scale) = (option_price(m, S, r, d, T, true, scale), option_price(m, S, r, d, T, false, scale), smile_prices(m, S, r, d, T, short, scale), smile_prices(m, S, r, d, T, long, scale))
+        surface_prices(m, x, strikes) = (n = length(strikes); FCF.quote_prices(m, x[1], repeat(strikes, 3) .* x[5], x[2] .+ repeat(spreads, inner = n), x[3] .+ repeat(spreads, inner = n), x[4] .* repeat(tenors, inner = n), repeat(strikes .>= 100, 3)))
+        all_prices(m, x) = (pricer_prices(m, x[1], x[2], x[3], x[4], x[5])..., surface_prices(m, x, short), surface_prices(m, x, long))
+        flat(prices) = reduce(vcat, map(p -> p isa AbstractVector ? p : [p], prices))
+        weigh(p) = sum(p .* eachindex(p)) / length(p)
+        weighted((call, put, smiles...)) = call + 2 * put + sum(map(weigh, smiles))
+        replaced(x::NTuple{N, Any}, v, ::Val{i}) where {N, i} = ntuple(j -> j == i ? v : x[j], Val(N))
+        replaced(x::NTuple{N, Any}, v, i::Integer) where {N} = ntuple(j -> ifelse(j == i, v, x[j]), Val(N))
+        central(f, v; h = 1e-5 * max(abs(v), 1)) = (f(v + h) - f(v - h)) / 2h
+        distance(a, b) = maximum(abs, a - b)
+        market = (100.0, 0.02, 0.01, 1.2, 1.0)
+        cases = ("Black and Scholes" => ((σ,) -> BlackScholesProcess(σ), (0.2,)), "mixture" => ((η₁, η₂, λ) -> LogNormalMixture((η₁, η₂), (λ,)), (0.15, 0.3, 0.4)), "shifted Black and Scholes" => ((σ, α) -> ShiftedProcess(BlackScholesProcess(σ), α), (0.2, 0.2)), "shifted mixture" => ((η₁, η₂, λ, α) -> ShiftedProcess(LogNormalMixture((η₁, η₂), (λ,)), α), (0.15, 0.3, 0.4, 0.2)))
+        # with runtime activity: the strikes are constants next to numbers that carry derivatives
+        enzyme(mode) = AutoEnzyme(; mode = Enzyme.set_runtime_activity(mode), function_annotation = Enzyme.Const)
+        backends = ("Zygote" => AutoZygote(), "Mooncake" => AutoMooncake(; config = nothing), "Enzyme reverse" => enzyme(Enzyme.Reverse), "Enzyme forward" => enzyme(Enzyme.Forward))
+        inputs = ("spot", "rate", "dividend yield", "maturity", "strike", "parameter 1", "parameter 2", "parameter 3", "parameter 4")
+        @testset "$name, $(inputs[i])" for (name, (model, parameters)) in cases, i = 1:(5+length(parameters))
+            x = (market..., parameters...)
+            prices(v) = (y = replaced(x, v, Val(i)); flat(all_prices(model(y[6:end]...), y)))
+            @test distance(ForwardDiff.derivative(prices, x[i]), central(prices, x[i])) <= 1e-6
+        end
+        # the position of the input is an argument: the numbers have one type here, so each backend compiles a model once
+        @testset "$name, $backend_name" for (name, (model, parameters)) in cases, (backend_name, backend) in backends
+            x = (market..., parameters...)
+            price(v, i) = (y = replaced(x, v, i); weighted(all_prices(model(y[6:end]...), y)))
+            preparation = DI.prepare_derivative(price, backend, x[1], DI.Constant(1))
+            for i in eachindex(x)
+                @test DI.derivative(price, preparation, backend, x[i], DI.Constant(i)) ≈ central(v -> price(v, i), x[i]) atol = 1e-6 rtol = 1e-8
+            end
+        end
+        # the other number types: subtypes of Number that are neither Real nor AbstractFloat, a series among them. (seed, derivative, second derivative)
+        number_types = ("DualNumbers" => (v -> DualNumbers.Dual(v, one(v)), DualNumbers.epsilon, nothing), "HyperDualNumbers" => (v -> HyperDualNumbers.Hyper(v, one(v), one(v), zero(v)), p -> p.epsilon1, p -> p.epsilon12), "TaylorSeries" => (v -> v + TaylorSeries.Taylor1(typeof(v), 2), p -> p[1], p -> 2 * p[2]))
+        @testset "$name, $(inputs[i]), $type" for (name, (model, parameters)) in cases, i in (2, 3), (type, (seed, first_order, second_order)) in number_types
+            x = (market..., parameters...)
+            prices(v) = (y = replaced(x, v, Val(i)); flat(all_prices(model(y[6:end]...), y)))
+            p = prices(seed(x[i]))
+            @test distance(first_order.(p), central(prices, x[i])) <= 1e-6
+            isnothing(second_order) || @test distance(second_order.(p), ForwardDiff.derivative(v -> ForwardDiff.derivative(prices, v), x[i])) <= 1e-9
+        end
+        # nested dual numbers: the Hessian, the levels one inside the other with the spot plain or on the other level, and ForwardDiff over Zygote
+        @testset "$name, second derivatives" for (name, (model, parameters)) in cases
+            m = model(parameters...)
+            f(y) = weighted(all_prices(m, (100.0, y[1], y[2], 1.2, 1.0)))
+            y0 = [0.02, 0.01]
+            reference = reduce(hcat, [central(v -> ForwardDiff.gradient(f, [y0[1:(j-1)]; v; y0[(j+1):2]]), y0[j]) for j = 1:2])
+            @test distance(ForwardDiff.hessian(f, y0), reference) <= 1e-4
+            @test distance(ForwardDiff.jacobian(y -> Zygote.gradient(f, y)[1], y0), reference) <= 1e-4
+            g(S, r) = weighted(all_prices(m, (S, r, 0.01, 1.2, 1.0)))
+            cross = central(S -> ForwardDiff.derivative(r -> g(S, r), 0.02), 100.0)
+            @test ForwardDiff.derivative(S -> ForwardDiff.derivative(r -> g(S, r), 0.02), 100.0) ≈ cross atol = 1e-5
+            @test ForwardDiff.derivative(r -> ForwardDiff.derivative(S -> g(S, r), 100.0), 0.02) ≈ cross atol = 1e-5
+        end
+        # curves whose values carry derivatives, for the rate and for the dividend, on a plain spot
+        curves = ("RateCurve" => v -> RateCurve(v, 1.0), "ImpliedCurve" => v -> ImpliedCurve(v, [0.5, 1.0]))
+        @testset "$name, $curve_name of the $input" for (name, (model, parameters)) in cases, (curve_name, curve) in curves, input in ("rate", "dividend yield")
+            m = model(parameters...)
+            prices(v) = input == "rate" ? pricer_prices(m, 100.0, curve(v), 0.01, 0.8, 1.0) : pricer_prices(m, 100.0, 0.02, curve(v), 0.8, 1.0)
+            f(v) = weighted(prices(v))
+            v0 = [0.01, 0.03]
+            alone(j, v) = [v0[1:(j-1)]; v; v0[(j+1):2]]
+            reference = reduce(hcat, [central(v -> flat(prices(alone(j, v))), v0[j]) for j = 1:2])
+            @test distance(ForwardDiff.jacobian(v -> flat(prices(v)), v0), reference) <= 1e-6
+            for (_, (seed, first_order, _)) in number_types
+                @test distance(first_order.(flat(prices([seed(v0[1]), v0[2]]))), reference[:, 1]) <= 1e-6
+            end
+            gradient = [central(v -> f(alone(j, v)), v0[j]) for j = 1:2]
+            # every backend on one model: what depends on the model is tested above
+            for (_, backend) in (name == "shifted mixture" ? backends : backends[1:1])
+                @test distance(DI.gradient(f, backend, v0), gradient) <= 1e-6
+            end
+        end
+        # a Float32 model keeps Float32 with a rate in Float64, and the prices are inferred, plain and with derivatives
+        @testset "$name, number types" for (name, (model, parameters)) in cases
+            m, m32 = model(parameters...), model(Float32.(parameters)...)
+            on(S, d) = FinancialMonteCarlo.Underlying(S, d)
+            dual(v) = ForwardDiff.Dual(v, one(v))
+            curve64 = RateCurve((0.01, 0.03), 1.0)
+            for (T, K) in ((1.2f0, 105.0f0), (1.2f0, Float32.(short)), (1.2f0, Float32.(long)))
+                payoff(T, K::Number) = FinancialMonteCarlo.EuropeanOption(T, K, false)
+                payoff(T, K) = FinancialMonteCarlo.EuropeanOptionSmile(T, K, K .>= 100)
+                opt32, opt = payoff(T, K), payoff(Float64(T), Float64.(K))
+                number(p) = p isa AbstractArray ? eltype(p) : typeof(p)
+                priced(m, und, rate, opt) = @inferred pricer(m, und, ZeroRate(rate), AnalyticMethod(), opt)
+                @test number(priced(m, on(100.0, 0.01), 0.02, opt)) == Float64
+                for rate in (0.02f0, 0.02, curve64), dividend in (0.01f0, 0.01, curve64)
+                    @test number(priced(m32, on(100.0f0, dividend), rate, opt32)) == Float32
+                end
+                # a dual rate alone keeps its own precision, there is no Float32 dual number to convert it to; on a dual spot it takes that of the spot
+                D(V) = ForwardDiff.Dual{Nothing, V, 1}
+                @test number(priced(m, on(100.0, 0.01), dual(0.02), opt)) == D(Float64)
+                @test number(priced(m, on(100.0, dual(0.01)), 0.02, opt)) == D(Float64)
+                @test number(priced(m32, on(100.0f0, 0.01f0), dual(0.02f0), opt32)) == D(Float32)
+                @test number(priced(m32, on(100.0f0, 0.01f0), dual(0.02), opt32)) == D(Float64)
+                @test number(priced(m32, on(dual(100.0f0), 0.01f0), dual(0.02), opt32)) == D(Float32)
+            end
+            # quote_prices: the types and the numbers of pricer, whose smile of one maturity is a vector of quotes with the same rate
+            for (Tp, strikes, seed_r, seed_d) in ((Float64, short, dual, identity), (Float64, long, identity, dual), (Float32, short, dual, identity), (Float32, long, identity, dual))
+                mp, n = Tp == Float32 ? m32 : m, length(strikes)
+                spot, rate, dividend, maturity, K = Tp(100), seed_r(Tp(0.02)), seed_d(Tp(0.01)), Tp(1.2), Tp.(strikes)
+                quotes = @inferred FCF.quote_prices(mp, spot, K, fill(rate, n), fill(dividend, n), fill(maturity, n), K .>= 100)
+                prices = pricer(mp, on(spot, dividend), ZeroRate(rate), AnalyticMethod(), FinancialMonteCarlo.EuropeanOptionSmile(maturity, K, K .>= 100))
+                @test eltype(quotes) == eltype(prices) == ForwardDiff.Dual{Nothing, Tp, 1}
+                @test distance(ForwardDiff.value.(quotes), ForwardDiff.value.(prices)) <= 500 * eps(Tp)
+                @test distance(ForwardDiff.partials.(quotes, 1), ForwardDiff.partials.(prices, 1)) <= 500 * eps(Tp)
+            end
+        end
     end
 
     @testset "a model without closed form" begin
