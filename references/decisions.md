@@ -48,7 +48,7 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
 - **Consequences:** `pricer` on host arrays and the kernel (`strike_pricer`) agree within a few ulps, no longer bit for
   bit. The device rules (D-002) are untouched.
 - **Amended (2026-12-11, #5):** a mixture broadcasts its formulas from `MIXTURE_BROADCAST_MIN_STRIKES` = 32 strikes on
-  (`mixture_broadcasts(opt)`), the kernel below. Its dozen broadcasts (strike of the mixture, its sign, one `blkprice`
+  (`mixture_broadcasts(opt.K)`), the kernel below. Its dozen broadcasts (strike of the mixture, its sign, one `blkprice`
   per component, the sum, the forward, the select) each have a fixed cost under reverse-mode AD, which on small smiles
   outweighed the vectorization: FinancialCalibrator's surfaces (9 to 12 strikes per maturity) took Zygote 1.5×,
   Mooncake 1.5× and Enzyme 2× the time on a `vol_errors` Jacobian. On a shifted two-component mixture, 16 strikes:
@@ -99,4 +99,16 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
 - **Why:** FinancialMonteCarlo 0.13 reads the number type of a model from the types of its fields, inferred for a wrapper of
   a model too: the three methods here computed the same type by hand, and a new model had to write one more.
 - **Consequences:** the compat is FinancialMonteCarlo 0.13. A model outside this package with a method of `analytic_price_type` deletes it.
+- **Status:** active
+
+## D-009 (2026-12-28) The quotes of several maturities in one broadcast
+
+- **Decision:** `quote_prices(model, S0, K, r, d, T, isCall)` prices options of any strike and maturity in one broadcast: each has the zero rate, the dividend yield and the
+  maturity of its smile next to its strike. It builds the kernel of the model for each quote, so a model still defines `analytic_kernel` only (D-008). Documented, not exported.
+- **Why:** a calibration prices a whole surface at each evaluation of its loss. Through `pricer` that is a broadcast per maturity and their concatenation: on the device a kernel, its
+  launch and an allocation for each, and for Zygote a pullback for each. The market numbers do not depend on the parameters, so the caller keeps them as flat arrays.
+- **Alternatives:** a method of `pricer` for `EuropeanOptionSurface`: it would integrate the curves and spread them over the quotes at every call, which is what the caller has to avoid;
+  a plan of our own (D-006), whose code the back-ends would have to differentiate.
+- **Consequences:** the device rules seed the numbers of a model, not of a kernel: a model whose fields are numbers, tuples of numbers or a model needs nothing. The cotangent
+  of a model is built without its constructor (`kernel_cotangent`), as the derivative in a volatility may be zero or negative.
 - **Status:** active
