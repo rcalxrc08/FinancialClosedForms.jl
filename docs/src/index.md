@@ -49,7 +49,7 @@ smile = EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
 exact = pricer(model, und, ZeroRate(0.02), AnalyticMethod(), smile)
 paths = MonteCarloConfiguration(2^14, 50; sampling = SobolMC())
 simulated = pricer(model, und, ZeroRate(0.02), paths, smile)
-(exact = exact, simulated = simulated)
+[exact simulated]
 ```
 
 Code that prices through FinancialMonteCarlo's plans (`init`, `solve`, `with_model`, `with_market`), such as a calibration
