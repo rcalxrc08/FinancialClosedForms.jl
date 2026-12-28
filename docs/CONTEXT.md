@@ -6,12 +6,17 @@
 |:--|:--|
 | `make.jl` | the pages, the modules, `canonical = "https://rcalxrc08.github.io/FinancialClosedForms.jl/"` |
 | `figures.jl` | the figures computed at build time, light and dark SVG (the palette and base plot of the other sites) |
-| `formulas.jl` | Breeden–Litzenberger on the closed form of the shifted mixture, derived with Symbolics and checked against `pricer` and the mixture of lognormal densities (asserted at build time) |
-| `src/*.md` | the pages: home, models, adding a model, performance, API |
-| `src/assets/*.css`, `dark.js` | the design shared with the other sites (copied from FinancialCalibrator.jl: keep them in sync) |
+| `formulas.jl` | the results of `mixture.md` asserted at build time: Breeden–Litzenberger and Dupire on the closed form, derived with Symbolics, and the expansion of the smile at the money |
+| `src/*.md` | the pages: home, models, adding a model, performance, the theory of the lognormal mixture (`mixture.md`), API |
+| `src/assets/*` | the design shared with the other sites |
 
 ## Process
 
+- The design is shared by the docs of all the rcalxrc08 packages (identical copies of `src/assets/{style,site,home,figures}.css`, `theme.js` (the theme of the system, unless the reader picks one), `page.js`: edit them together). Its rules (2026-12-28): text at about 75 characters a
+  line, code, tables, figures and formulas across the column (lines of code up to about 90 characters, or they scroll); one colour for links, inline code without colour; no numbers, chips or strips of links by hand (`page.js` lists the
+  sections of a page on the right of a wide screen); table headers as they are written, never in capitals; statements as `!!! theorem "…"` or `!!! definition "…"`, a long proof or table as `!!! details "…"`; the home page is what it
+  is, how to start, the mathematics in short, then the rest.
+- `mixture.md` has the theory with its proofs, `models.md` the formulas to use: a result goes to the first, how to call it to the second. FinancialCalibrator.jl's old page on the closed forms leads to `models/`.
 - Derived formulas are generated with Symbolics at build time from the package's own functions and asserted
   numerically; no derived formula is typed by hand.
 - Measured numbers (the Performance page) come from `benchmark/docs_tables.jl` on an idle machine and say which
@@ -26,4 +31,4 @@
 ## Outputs
 
 `julia --project=docs docs/make.jl` builds `docs/build`; `.github/workflows/DeployPage.yml` publishes it with GitHub
-Pages (source "GitHub Actions") on every push to `master`. Not linked from the author's website (by request).
+Pages (source "GitHub Actions") on every push to `master`, and builds a pull request that changes the docs (artifact `docs-preview`). Not linked from the author's website (by request).

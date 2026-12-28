@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 03</span> Measured, not estimated</p>
+<p class="fc-kicker"><span>Guide</span> Measured, not estimated</p>
 ```
 
 # Performance

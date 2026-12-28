@@ -1,6 +1,6 @@
 ```@raw html
 <div class="fc-page-head">
-<p class="fc-kicker"><span>Guide 02</span> One method per model</p>
+<p class="fc-kicker"><span>Guide</span> One method per model</p>
 ```
 
 # Adding a model
@@ -9,11 +9,6 @@
 <p class="fc-page-lede">A new closed form is one method for its model; the generic <code>pricer</code> does the
 rest, on the host and on the device. The kernel is the code every AD backend differentiates, one strike at a time, so
 it follows a few rules.</p>
-<nav class="fc-toc">
-<a href="#The-interface"><b>01</b>The interface</a>
-<a href="#Rules-for-the-kernel"><b>02</b>Rules for the kernel</a>
-<a href="#Checks"><b>03</b>Checks</a>
-</nav>
 </div>
 ```
 
