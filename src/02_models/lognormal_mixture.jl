@@ -52,7 +52,7 @@ end
     # no branch on isCall (FinancialCalibrator#39): `Bool * x` is a select with a strong zero, straight-line code for every AD backend
     linear = exp(-k.r * k.T) * (isCall * (k.F - κ))
     # `promote`, not `oftype(mixture, linear)`: Zygote's pullback of `oftype` is not inferred, Base's `oftype` has an `isa`
-    # branch (FluxML/Zygote.jl#1751, Zygote 0.7.18; FinancialCalibrator#39)
+    # branch (FluxML/Zygote.jl#1751, fixed in Zygote 0.7.20; FinancialCalibrator#39)
     return ifelse(positive, promote(mixture, linear)...)
 end
 
