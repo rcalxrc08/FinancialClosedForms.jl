@@ -5,8 +5,8 @@ an agent reads first._ Updated: 2026-12-30
 
 ## Current focus
 
-0.1.10, branch `surface-broadcast`: `pricer` of a `EuropeanOptionSurface` in one broadcast (#23, D-011), so that FinancialCalibrator prices every method on a plan (its #129), and cash-or-nothing options for every model
-(#14, D-012). FinancialCalibrator needs a release with both before its 0.9.0.
+0.1.10 (2026-12-31, LocalRegistry), PR #24: `pricer` of a `EuropeanOptionSurface` in one broadcast (#23, D-011), so that FinancialCalibrator prices every method on a plan (its #129), and cash-or-nothing options for every model
+(#14, D-012). FinancialCalibrator 0.9.0 needs it. Measured against 0.1.9 on an idle PC: `solve` on a surface 1.7 to 7 times faster on the CPU and 2.8 on the MX150, `quote_prices` and the smiles within 3%, Zygote on a smile 0 to 3% slower (4 more allocations for the mixture).
 
 0.1.9 (2026-12-28, LocalRegistry), #15 (PR #21, D-010): the derivative of `pricer` in the rate or in the dividend yield alone, which threw a MethodError. On the GPU with ForwardDiff, Zygote and Mooncake
 (`test/cuda`). FinancialFFT can drop its workaround (`reference_price` in `src/05_methods/control_variate.jl`).
