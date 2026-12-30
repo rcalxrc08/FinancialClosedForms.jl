@@ -6,7 +6,7 @@ The suite that AirspeedVelocity.jl compares on every pull request, and the scrip
 
 | Load | Why |
 |:--|:--|
-| `benchmarks.jl` | `SUITE`: smile prices per model, number of strikes (1, 100, 1000) and type (Float64, Float32), the `blsprice` broadcast as the reference, and the gradients of 100 prices with ForwardDiff, Zygote and Mooncake |
+| `benchmarks.jl` | `SUITE`: smile prices per model, number of strikes (1, 100, 1000) and type (Float64, Float32), the `blsprice` broadcast as the reference, a surface of 9 maturities and 11 strikes with its gradients (ForwardDiff, Zygote), and the gradients of 100 prices with ForwardDiff, Zygote and Mooncake |
 | `docs_tables.jl` | prints the tables of `docs/src/performance.md` |
 | `Project.toml` | the environment of both. AirspeedVelocity installs the two versions in it: on a breaking release keep the previous version in the `[compat]` of the package |
 

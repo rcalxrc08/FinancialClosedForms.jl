@@ -29,6 +29,22 @@ for F in NUMBER_TYPES, n in SIZES
     SUITE["prices"]["blsprice broadcast"][string(F)][n] = @benchmarkable blsprice.($(F(100)), $(opt.K), $(F(0.01)), $(F(1)), $(F(0.2)), $(F(0.02)), $(opt.isCall))
 end
 
+# A surface as that of a calibration, 9 maturities of 11 strikes on curves with a node for each maturity: the prices, and the gradient in the parameters and the spot
+const MATURITIES = collect(0.25:0.25:2.25)
+surface(::Type{F}) where {F} = (Ks = [strikes(F, 11) for _ in MATURITIES]; FinancialMonteCarlo.EuropeanOptionSurface(F.(MATURITIES), Ks, [K .>= 100 for K in Ks]))
+curve(::Type{F}, r) where {F} = ImpliedCurve(F.(r .+ 0.001 .* MATURITIES), F.(MATURITIES))
+for (name, (model_of, x0)) in MODELS
+    for F in NUMBER_TYPES
+        model, und, zr, opt = model_of(F.(x0)), FinancialMonteCarlo.Underlying(F(100), curve(F, 0.02)), ZeroRate(curve(F, 0.01)), surface(F)
+        SUITE["surface"][name]["prices"][string(F)] = @benchmarkable prices($model, $und, $zr, $opt)
+    end
+    opt, dividend, zr = surface(Float64), curve(Float64, 0.02), ZeroRate(curve(Float64, 0.01))
+    f(x) = sum(pricer(model_of(x), FinancialMonteCarlo.Underlying(x[end], dividend), zr, AnalyticMethod(), opt))
+    x = [x0; 100.0]
+    SUITE["surface"][name]["ForwardDiff"] = @benchmarkable ForwardDiff.gradient($f, $x)
+    SUITE["surface"][name]["Zygote"] = @benchmarkable Zygote.gradient($f, $x)
+end
+
 # gradients of the weighted sum of 100 prices with respect to the parameters and the spot, Float64
 for (name, (model_of, x0)) in MODELS
     opt = smile(Float64, 100)

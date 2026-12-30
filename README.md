@@ -21,6 +21,7 @@ pricer(model, und, ZeroRate(0.01), MonteCarloConfiguration(2^14, 50), smile) # M
 
 plan = init(AnalyticMethod(), model, und, ZeroRate(0.01))                   # the same as a plan of FinancialMonteCarlo
 solve(plan, smile)
+solve(plan, BinaryEuropeanOption(1.0, 100.0))                               # cash or nothing, pays 1
 ```
 
 Models: Black and Scholes, lognormal mixtures, and both shifted (`ShiftedProcess(model, α)`: the displaced diffusion

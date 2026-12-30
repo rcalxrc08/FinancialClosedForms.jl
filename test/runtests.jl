@@ -9,6 +9,7 @@ using Enzyme
 using ADTypes
 import DifferentiationInterface as DI
 using Aqua
+using ArraysOfArrays: VectorOfArrays, fused
 import DualNumbers, HyperDualNumbers, TaylorSeries
 
 const FCF = FinancialClosedForms
@@ -331,6 +332,103 @@ const FCF = FinancialClosedForms
                 @test eltype(quotes) == eltype(prices) == ForwardDiff.Dual{Nothing, Tp, 1}
                 @test distance(ForwardDiff.value.(quotes), ForwardDiff.value.(prices)) <= 500 * eps(Tp)
                 @test distance(ForwardDiff.partials.(quotes, 1), ForwardDiff.partials.(prices, 1)) <= 500 * eps(Tp)
+            end
+        end
+    end
+
+    # Surfaces and binaries, for the models below: x = the parameters of the model
+    model_cases = ("Black and Scholes" => (x -> BlackScholesProcess(x[1]), [0.2]), "mixture" => (x -> LogNormalMixture((x[1], x[2]), (x[3],)), [0.15, 0.3, 0.4]), "shifted Black and Scholes" => (x -> ShiftedProcess(BlackScholesProcess(x[1]), x[2]), [0.2, 0.2]), "shifted mixture" => (x -> ShiftedProcess(LogNormalMixture((x[1], x[2]), (x[3],)), x[4]), [0.15, 0.3, 0.4, 0.2]))
+    all_backends = ("Zygote" => AutoZygote(), "Mooncake" => AutoMooncake(; config = nothing), "Enzyme reverse" => AutoEnzyme(; mode = Enzyme.Reverse), "Enzyme forward" => AutoEnzyme(; mode = Enzyme.Forward))
+    central_gradient(f, x; h = 1e-5) = [(step = h * max(abs(x[i]), 1); up = copy(x); down = copy(x); up[i] += step; down[i] -= step; (f(up) - f(down)) / 2step) for i in eachindex(x)]
+    largest_error(a, b) = maximum(abs, a - b)
+
+    @testset "a surface in one broadcast (#23)" begin
+        maturities = [0.25, 1.0, 2.5]
+        # a smile of its own at each maturity; 10 is below the shift of the shifted models. Few quotes take the kernel, many the broadcasts of the formulas
+        few = [[80.0, 95.0, 110.0], [10.0, 100.0], [70.0, 90.0, 110.0, 150.0]]
+        many = [collect(60.0:5.0:150.0), collect(10.0:12.0:190.0), [100.0]]
+        surface_of(Tp, strikes) = FinancialMonteCarlo.EuropeanOptionSurface(Tp.(maturities), [Tp.(K) for K in strikes], [K .>= 100 for K in strikes])
+        by_maturity(model, und, rate, surface) = reduce(vcat, [pricer(model, und, rate, AnalyticMethod(), smile) for smile in FinancialMonteCarlo.smiles(surface)])
+        curves(Tp) = (Tp(0.02), RateCurve(Tp.((0.01, 0.03, 0.02)), Tp(2)), ImpliedCurve(Tp[0.01, 0.02, 0.025], Tp.(maturities)))
+        @testset "$name, $Tp" for (name, (model_of, x)) in model_cases, Tp in (Float64, Float32)
+            model = model_of(Tp.(x))
+            for strikes in (few, many), rate in curves(Tp), dividend in curves(Tp)
+                surface, und_, rate_ = surface_of(Tp, strikes), FinancialMonteCarlo.Underlying(Tp(S0), dividend), ZeroRate(rate)
+                prices = @inferred pricer(model, und_, rate_, AnalyticMethod(), surface)
+                @test prices isa Vector{Tp}
+                @test largest_error(prices, by_maturity(model, und_, rate_, surface)) <= 50 * eps(Tp(S0))
+                # on a plan, moved to this model and to this market from others
+                plan = init(AnalyticMethod(), model_of(Tp.(x) .* Tp(1.1)), FinancialMonteCarlo.Underlying(Tp(90), Tp(0)), ZeroRate(Tp(0.05)))
+                @test (@inferred solve(with_market(with_model(plan, model), und_, rate_), surface)) == prices
+            end
+        end
+        # the derivatives in the model, the spot, the rates and the dividends, those of a curve too. Enzyme without runtime activity
+        @testset "$name, derivatives, $curve_name" for (name, (model_of, x)) in model_cases, (curve_name, curve) in ("ImpliedCurve" => v -> ImpliedCurve(v, (0.25, 1.0, 2.5)), "constant" => v -> v[1])
+            n = length(x)
+            total(y, surface) = sum(abs2, pricer(model_of(y), FinancialMonteCarlo.Underlying(y[n+1], curve((y[n+2], y[n+3], y[n+4]))), ZeroRate(curve((y[n+5], y[n+6], y[n+7]))), AnalyticMethod(), surface)) / 100
+            y0 = [x; S0; 0.01; 0.02; 0.015; 0.01; 0.02; 0.025]
+            for strikes in (few, many)
+                surface = surface_of(Float64, strikes)
+                reference = central_gradient(y -> total(y, surface), y0)
+                @test largest_error(ForwardDiff.gradient(y -> total(y, surface), y0), reference) <= 1e-6 * maximum(abs, reference)
+                for (_, backend) in all_backends
+                    @test largest_error(DI.gradient(total, backend, y0, DI.Constant(surface)), reference) <= 1e-6 * maximum(abs, reference)
+                end
+            end
+        end
+        # the last two maturities of another surface, on its storage, which holds the quotes of the first one too
+        whole = surface_of(Float64, few)
+        last_two(A) = VectorOfArrays(fused(A), A.elem_ptr[2:4], A.kernel_size[2:3])
+        part = FinancialMonteCarlo.EuropeanOptionSurface(maturities[2:3], last_two(whole.K), last_two(whole.isCall))
+        @test length(fused(part.K)) > sum(length, part.K)
+        @test largest_error(pricer(BlackScholesProcess(0.2), und, zr, AnalyticMethod(), part), pricer(BlackScholesProcess(0.2), und, zr, AnalyticMethod(), whole)[4:end]) <= 50 * eps(S0)
+        @test_throws MethodError pricer(VarianceGammaProcess(0.2, -0.03, 0.16), und, zr, AnalyticMethod(), surface_of(Float64, few))
+    end
+
+    @testset "cash-or-nothing options (#14)" begin
+        rate, dividend, tenor = 0.02, 0.01, 1.2
+        und_, rate_ = FinancialMonteCarlo.Underlying(S0, dividend), ZeroRate(rate)
+        price(model, opt) = pricer(model, und_, rate_, AnalyticMethod(), opt)
+        # 5 is below the shift of the shifted models
+        strikes = [5.0, 80.0, 100.0, 130.0]
+        binary(K, isCall) = FinancialMonteCarlo.BinaryEuropeanOption(tenor, K, isCall)
+        smile_of(isCall) = FinancialMonteCarlo.BinaryEuropeanOptionSmile(tenor, strikes, fill(isCall, length(strikes)))
+        @test price(BlackScholesProcess(0.2), binary(105.0, true)) == blsbin(S0, 105.0, rate, tenor, 0.2, dividend, true)
+        @testset "$name" for (name, (model_of, x)) in model_cases
+            model = model_of(x)
+            calls, puts = (@inferred price(model, smile_of(true))), (@inferred price(model, smile_of(false)))
+            # minus and plus the derivative of the vanilla price in the strike, and the parity: one of the two pays
+            for (binaries, isCall) in ((calls, true), (puts, false))
+                slope = [ForwardDiff.derivative(k -> price(model, FinancialMonteCarlo.EuropeanOption(tenor, k, isCall)), K) for K in strikes]
+                @test largest_error(binaries, isCall ? -slope : slope) <= 1e-12
+                @test largest_error([(@inferred price(model, binary(K, isCall))) for K in strikes], binaries) <= 1e-15
+            end
+            @test largest_error(calls + puts, fill(exp(-rate * tenor), length(strikes))) <= 1e-14
+            # Float32 in, Float32 out
+            model32, und32, rate32 = model_of(Float32.(x)), FinancialMonteCarlo.Underlying(100.0f0, 0.01f0), ZeroRate(0.02f0)
+            prices32 = @inferred pricer(model32, und32, rate32, AnalyticMethod(), FinancialMonteCarlo.BinaryEuropeanOptionSmile(1.2f0, Float32.(strikes), fill(true, 4)))
+            @test prices32 isa Vector{Float32}
+            @test largest_error(prices32, calls) <= 1e-6
+            @test (@inferred pricer(model32, und32, rate32, AnalyticMethod(), FinancialMonteCarlo.BinaryEuropeanOption(1.2f0, 105.0f0))) isa Float32
+            # a surface, a maturity at a time, and a plan
+            surface = FinancialMonteCarlo.BinaryEuropeanOptionSurface([smile_of(true), FinancialMonteCarlo.BinaryEuropeanOptionSmile(2.0, strikes, fill(false, 4))])
+            plan = init(AnalyticMethod(), model, und_, rate_)
+            @test solve(plan, surface) == [calls; price(model, FinancialMonteCarlo.BinaryEuropeanOptionSmile(2.0, strikes, fill(false, 4)))]
+        end
+        # the derivatives in the model, the spot, the dividend, the rate and the maturity: of an option and of a smile of calls and puts
+        @testset "$name, derivatives" for (name, (model_of, x)) in model_cases
+            n = length(x)
+            flags = [true, false, true, false]
+            function total(y, strikes, flags)
+                model, und_y, rate_y = model_of(y), FinancialMonteCarlo.Underlying(y[n+1], y[n+2]), ZeroRate(y[n+3])
+                smile = FinancialMonteCarlo.BinaryEuropeanOptionSmile(y[n+4], strikes, flags)
+                return sum(abs2, pricer(model, und_y, rate_y, AnalyticMethod(), smile)) + pricer(model, und_y, rate_y, AnalyticMethod(), FinancialMonteCarlo.BinaryEuropeanOption(y[n+4], 105.0))
+            end
+            y0 = [x; S0; dividend; rate; tenor]
+            reference = central_gradient(y -> total(y, strikes, flags), y0)
+            @test largest_error(ForwardDiff.gradient(y -> total(y, strikes, flags), y0), reference) <= 1e-8
+            for (_, backend) in all_backends
+                @test largest_error(DI.gradient(total, backend, y0, DI.Constant(strikes), DI.Constant(flags)), reference) <= 1e-8
             end
         end
     end

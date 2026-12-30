@@ -17,6 +17,13 @@ struct AnalyticMethod{modeType <: FinancialMonteCarlo.AbstractMode} <: Financial
 end
 AnalyticMethod(; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.SerialMode()) = AnalyticMethod(mode)
 
+# What the kernels of the models are: an isbits callable (K, isCall) -> price.
+abstract type AnalyticKernel end
+
+# The payoffs with a closed form. The kernel of a model prices a vanilla; that of a binary is made from it (binary.jl), so a model defines one kernel.
+const SingleOption = Union{FinancialMonteCarlo.EuropeanOption, FinancialMonteCarlo.BinaryEuropeanOption}
+const SingleSmile = FinancialMonteCarlo.OptionSmile{<:SingleOption}
+
 # A model with a closed form defines one method:
 #   analytic_kernel(model, S0, r, d, T): a callable (K, isCall) -> price, an isbits struct so that it is captured by a
 #       GPU broadcast, with r and d the flat rates equivalent to the curves over the maturity T.
@@ -25,7 +32,8 @@ AnalyticMethod(; mode::FinancialMonteCarlo.AbstractMode = FinancialMonteCarlo.Se
 """
     pricer(model, und, zero_rate, method::AnalyticMethod, opt)
 
-Closed-form price of a `EuropeanOption` or of a `EuropeanOptionSmile`. The spot, the dividend curve and the rate curve
+Closed-form price of a `EuropeanOption` or of a `EuropeanOptionSmile`, or of a cash-or-nothing `BinaryEuropeanOption` or
+`BinaryEuropeanOptionSmile`, which pays 1. The spot, the dividend curve and the rate curve
 are those of the underlying `und` and of `zero_rate`, as for the numerical methods; the rate and the dividend are
 flat-equivalent over the maturity of `opt`. The strikes of a smile go to the device of the mode of `method`: in
 `CudaMode` the prices are computed on the GPU, one thread per strike.
@@ -35,13 +43,14 @@ flat-equivalent over the maturity of `opt`. The strikes of a smile go to the dev
 - `und`: the `Underlying`, spot and dividend curve.
 - `zero_rate`: the zero rate curve.
 - `method`: an `AnalyticMethod`.
-- `opt`: a `EuropeanOption` (one price) or a `EuropeanOptionSmile` (one price per strike).
+- `opt`: a `EuropeanOption` or a `BinaryEuropeanOption` (one price), a `EuropeanOptionSmile` or a `BinaryEuropeanOptionSmile` (one price per strike).
 """
-function pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::AnalyticMethod, opt_::Union{FinancialMonteCarlo.EuropeanOption, FinancialMonteCarlo.EuropeanOptionSmile})
+function pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo.AbstractUnderlying, zero_rate::FinancialMonteCarlo.AbstractZeroRateCurve, method::AnalyticMethod, opt_::Union{SingleOption, SingleSmile})
     opt = FinancialMonteCarlo.to_mode(opt_, FinancialMonteCarlo.execution_mode(method))
     price_of = strike_pricer(model, und, zero_rate, opt.T, eltype(opt.K))
-    return analytic_prices(prices_type(price_of), price_of.kernel, opt)
+    return analytic_prices(prices_type(price_of), payoff_kernel(opt, price_of.kernel), opt)
 end
+payoff_kernel(::Union{FinancialMonteCarlo.EuropeanOption, FinancialMonteCarlo.EuropeanOptionSmile}, kernel) = kernel
 
 """
     strike_pricer(model, und, zero_rate, T, ::Type{K})
@@ -63,14 +72,17 @@ function strike_pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMon
     S0 = und.S0
     # the curves may integrate in a wider type than the model (e.g. Float64 for a Float32 model)
     FT = float(promote_type(typeof(S0), typeof(T)))
-    r = as_rate(FT, FinancialMonteCarlo.integral(zero_rate.r, T) / T)
-    d = as_rate(FT, FinancialMonteCarlo.integral(FinancialMonteCarlo.dividend(und), T) / T)
+    r = flat_rate(FT, zero_rate.r, T)
+    d = flat_rate(FT, FinancialMonteCarlo.dividend(und), T)
     # the number type of the parameters is inferred, so the price is too, even when the kernel is not; those of the rates count: they may be the only
     # ones that carry derivatives (#15)
     PT = float(promote_type(FinancialMonteCarlo.number_type(model), FT, K, typeof(r), typeof(d)))
     kernel = analytic_kernel(model, S0, r, d, T)
     return PriceAs{PT, typeof(kernel)}(kernel)
 end
+
+# The constant rate with the integral of the curve up to the maturity T
+flat_rate(::Type{FT}, curve, T) where {FT} = as_rate(FT, FinancialMonteCarlo.integral(curve, T) / T)
 
 # A flat rate in the number type FT of the spot and of the maturity, unless it carries derivatives that FT does not hold: then as it is, since a dual
 # number cannot be converted to a float (#15). The plain numbers by name, not AbstractFloat: Mooncake's NDual is an AbstractFloat with derivatives.
@@ -81,7 +93,7 @@ holds_derivatives(::Type{FT}, ::Type{X}) where {FT, X} = promote_type(FT, Float6
 
 # The prices have the type computed by `pricer`. The number of components of a mixture is in the type of the model
 # (FinancialMonteCarlo's LogNormalMixture holds tuples), so the kernel and its call are inferred: no assertion (FinancialCalibrator#35).
-analytic_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOption) where {PT} = convert(PT, kernel(opt.K, opt.isCall))
+analytic_prices(::Type{PT}, kernel, opt::SingleOption) where {PT} = convert(PT, kernel(opt.K, opt.isCall))
 # One broadcast that allocates its result, no `.=` into `similar`: Zygote cannot differentiate a mutation ("Mutating
 # arrays is not supported"). The conversion to PT is an isbits callable, which a GPU broadcast captures (a closure over
 # the type PT is not isbits); Zygote differentiates its fields on the host and, by dual numbers, on the device, where the
@@ -93,8 +105,8 @@ end
     price = p.kernel(K, isCall)
     return convert(promote_type(PT, typeof(price)), price)
 end
-kernel_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOptionSmile) where {PT} = PriceAs{PT, typeof(kernel)}(kernel).(opt.K, opt.isCall)
-analytic_prices(::Type{PT}, kernel, opt::FinancialMonteCarlo.EuropeanOptionSmile) where {PT} = kernel_prices(PT, kernel, opt)
+kernel_prices(::Type{PT}, kernel, opt::SingleSmile) where {PT} = PriceAs{PT, typeof(kernel)}(kernel).(opt.K, opt.isCall)
+analytic_prices(::Type{PT}, kernel, opt::SingleSmile) where {PT} = kernel_prices(PT, kernel, opt)
 # A smile whose strikes and flags are host arrays: the models broadcast FinancialToolbox's `blsprice`/`blkprice`
 # themselves, which FinancialToolbox ≥ 0.8.4 vectorizes over Float32/Float64 vectors (its D-012), the kernel being a
 # scalar call per strike (D-004, #3). GPU and traced arrays keep the broadcast of the kernel above, on which the device
@@ -109,14 +121,15 @@ prices_of_type(::Type{P}, prices::AbstractArray) where {P} = convert.(P, prices)
 prices_type(::PriceAs{PT}) where {PT} = PT
 
 # The numbers of a kernel, or of a model, as leaves (#7): a number field is one leaf, a tuple of numbers one leaf per element, a model
-# (that of a ShiftedProcess) its own leaves, in field order. The device rules of the AD extensions seed every leaf as a dual number, price once
+# (that of a ShiftedProcess) or a kernel (that of a BinaryKernel) its own leaves, in field order. The device rules of the AD extensions seed every leaf as a dual number, price once
 # on the duals and read every derivative from them: generic over the kernels and the models, no rule per model.
 field_leaf_count(::Type{<:Number}) = 1
 field_leaf_count(::Type{<:NTuple{N, Number}}) where {N} = N
-field_leaf_count(::Type{M}) where {M <: FinancialMonteCarlo.BaseProcess} = kernel_leaf_count(M)
+const Nested = Union{FinancialMonteCarlo.BaseProcess, AnalyticKernel}
+field_leaf_count(::Type{M}) where {M <: Nested} = kernel_leaf_count(M)
 # generated: a constant, so that Val(count) is inferred
 @generated kernel_leaf_count(::Type{K}) where {K} = sum(field_leaf_count, fieldtypes(K); init = 0)
-# f on the leaves of a model inside another one, whose first leaf comes after J others: a callable, as the code of a generated function has no closure.
+# f on the leaves of a model, or of a kernel, inside another one, whose first leaf comes after J others: a callable, as the code of a generated function has no closure.
 struct LeavesAfter{J, F}
     f::F
 end
@@ -130,7 +143,7 @@ function rebuilt_fields(rebuild::Symbol, K)
         if T <: Number
             j += 1
             push!(args, :(f(getfield(k, $i), $j)))
-        elseif T <: FinancialMonteCarlo.BaseProcess
+        elseif T <: Nested
             push!(args, :($rebuild(LeavesAfter{$j}(f), getfield(k, $i))))
             j += kernel_leaf_count(T)
         else

@@ -46,6 +46,15 @@ For ``K \le \alpha F_T``, a strike that the spot cannot go below, the call is al
 [The lognormal mixture](mixture.md) has the derivation of the price, the diffusion behind it, and what each parameter does to the smile, with the proofs. The kernel computes the shift, the forward and the weights once per maturity, then
 one `blkprice` per component and strike. The number of components is a type parameter, so the sum is unrolled at compile time.
 
+## Cash-or-nothing options
+
+`BinaryEuropeanOption` and its smiles, which pay 1 in the money, have a closed form for every model of the table: the price of a call is ``-\partial C / \partial K``, a sum over the components of FinancialToolbox's `blsbin`.
+
+```@example models
+cash = BinaryEuropeanOption(1.0, 100.0, true)
+pricer(mixture, Underlying(100.0), ZeroRate(0.02), AnalyticMethod(), cash)
+```
+
 ## Rates and dividends
 
 The rate and the dividend are curves (FinancialMonteCarlo's `ZeroRate` and `Underlying`). The closed forms use their flat equivalents over the maturity,

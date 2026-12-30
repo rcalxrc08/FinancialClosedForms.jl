@@ -21,7 +21,7 @@ The price of a European option on ``S_T = A_T + s`` (`s` the shift) where ``A_T`
 `F`: with weight `w[j]` its volatility is `σ[j]`, each priced by Black's formula (`blkprice` of FinancialToolbox). The
 strike of ``A`` is ``κ = K - s``; when ``κ ≤ 0`` the call is a forward (always exercised) and the put is worthless.
 """
-struct LognormalMixtureKernel{N, F_, S, Σ, W, R, T_}
+struct LognormalMixtureKernel{N, F_, S, Σ, W, R, T_} <: AnalyticKernel
     F::F_
     shift::S
     σ::Σ
@@ -31,14 +31,14 @@ struct LognormalMixtureKernel{N, F_, S, Σ, W, R, T_}
 end
 LognormalMixtureKernel(F, shift, σ::NTuple{N, Any}, w::NTuple{N, Any}, r, T) where {N} = LognormalMixtureKernel{N, typeof(F), typeof(shift), typeof(σ), typeof(w), typeof(r), typeof(T)}(F, shift, σ, w, r, T)
 
-# Σⱼ w[j] blkprice(σ[j]), unrolled at compile time into nested muladds. Not `sum(map(closure, w, σ))`: here Zygote did not
+# Σⱼ w[j] price(σ[j]), `price` the formula of a component (`blkprice`, or `blkbin` of binary.jl), unrolled at compile time into nested muladds. Not `sum(map(closure, w, σ))`: here Zygote did not
 # infer its pullback (a minimal `map` over tuples it does infer, the cause is not pinned down), and one uninferred
 # pullback makes the whole gradient dynamic (FinancialCalibrator#39: with the
 # `promote` below, the Zygote gradient of a price is 1.4 times the price instead of ~30 times; Mooncake and Enzyme unchanged).
-@generated function mixture_price(F, κ, r, T, σ::NTuple{N, Any}, w::NTuple{N, Any}, isCall) where {N}
-    ex = :(w[$N] * blkprice(F, κ, r, T, σ[$N], isCall))
+@generated function mixture_price(price, F, κ, r, T, σ::NTuple{N, Any}, w::NTuple{N, Any}, isCall) where {N}
+    ex = :(w[$N] * price(F, κ, r, T, σ[$N], isCall))
     for j = (N-1):-1:1
-        ex = :(muladd(w[$j], blkprice(F, κ, r, T, σ[$j], isCall), $ex))
+        ex = :(muladd(w[$j], price(F, κ, r, T, σ[$j], isCall), $ex))
     end
     return ex
 end
@@ -48,7 +48,7 @@ end
     positive = κ > 0
     # any positive strike where κ ≤ 0: that branch is discarded, it must only stay finite (and so its derivatives)
     κ⁺ = ifelse(positive, κ, one(κ))
-    mixture = mixture_price(k.F, κ⁺, k.r, k.T, k.σ, k.w, isCall)
+    mixture = mixture_price(blkprice, k.F, κ⁺, k.r, k.T, k.σ, k.w, isCall)
     # no branch on isCall (FinancialCalibrator#39): `Bool * x` is a select with a strong zero, straight-line code for every AD backend
     linear = exp(-k.r * k.T) * (isCall * (k.F - κ))
     # `promote`, not `oftype(mixture, linear)`: Zygote's pullback of `oftype` is not inferred, Base's `oftype` has an `isa`

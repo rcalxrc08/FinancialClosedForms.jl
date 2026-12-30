@@ -5,7 +5,7 @@ _Stages 01 and 02 reference._ (Layer 3 reference.)
 Files of `src/` (included in this order):
 
 - `01_method/analytic_method.jl`: `AnalyticMethod{mode}` (an `AbstractMethod` of FinancialMonteCarlo with its execution
-  mode); the generic `pricer(model, und, zero_rate, ::AnalyticMethod, ::Union{EuropeanOption, EuropeanOptionSmile})`
+  mode); the generic `pricer(model, und, zero_rate, ::AnalyticMethod, ::Union{SingleOption, SingleSmile})`, vanilla or cash-or-nothing
   (flat rates equivalent to the curves over the maturity, the strikes moved to the mode of the method, the price type
   from the `number_type` of FinancialMonteCarlo); `analytic_prices` and `PriceAs` (one broadcast that allocates its result, the conversion
   to the price type as an isbits callable); `strike_pricer(model, und, zero_rate, T, K)`, the `PriceAs` of one maturity
@@ -18,6 +18,9 @@ Files of `src/` (included in this order):
   `LognormalMixtureKernel` (Σ wⱼ `blkprice` over a tuple of components with a shift, a forward when κ = K - shift ≤ 0).
 - `02_models/shifted.jl`: `ShiftedProcess{<:Union{BlackScholesProcess, LogNormalMixture}}` (S = A + αF, A the model
   started from (1 - α) S0, priced by the mixture kernel; `check_shift` requires α < 1).
+- `02_models/binary.jl`: the cash-or-nothing options: `BinaryKernel` around the kernel of the model, `blsbin` with its numbers.
+- `03_quotes/quote_prices.jl`, `03_quotes/surface.jl`: the quotes of several maturities in one broadcast, from flat arrays or from a
+  `EuropeanOptionSurface` and the two curves.
 
 A model with a closed form defines `analytic_kernel(model, S0, r, d, T)`: an isbits callable `(K, isCall) -> price`, with `r` and `d` the flat rates
 over `T`; everything independent of the strike is computed once, in the kernel. The type of the prices is the

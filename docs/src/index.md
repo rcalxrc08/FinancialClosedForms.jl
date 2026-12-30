@@ -61,6 +61,17 @@ plan = init(AnalyticMethod(), model, und, ZeroRate(0.02))
 solve(plan, smile) == exact
 ```
 
+A surface, the smiles of several maturities, is priced in one broadcast, and a cash-or-nothing option, which pays 1, by the same method:
+
+```@example home
+surface = EuropeanOptionSurface([0.5, 1.0], [[90.0, 110.0], [80.0, 100.0, 120.0]], [[false, true], [false, true, true]])
+solve(plan, surface)
+```
+
+```@example home
+solve(plan, BinaryEuropeanOption(1.0, 100.0))
+```
+
 ## The mathematics in short
 
 A European option under Black and Scholes has the price of Black's formula. If the law of the spot at the maturity is a mixture of lognormal laws with weights ``w_j``, the expectation of the payoff is the mixture of the expectations. With a

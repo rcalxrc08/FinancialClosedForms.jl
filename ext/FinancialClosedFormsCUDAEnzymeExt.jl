@@ -5,15 +5,15 @@
 module FinancialClosedFormsCUDAEnzymeExt
 
 using CUDA: CuArray
-using FinancialMonteCarlo: BaseProcess, EuropeanOptionSmile
-using FinancialClosedForms: FinancialClosedForms, BlackScholesKernel, LognormalMixtureKernel, analytic_kernel, kernel_cotangent, kernel_leaf_count, map_kernel_leaves
+using FinancialMonteCarlo: BaseProcess, CudaMode, OptionSmile
+using FinancialClosedForms: FinancialClosedForms, AnalyticKernel, SingleOption, analytic_kernel, kernel_cotangent, kernel_leaf_count, map_kernel_leaves
 using EnzymeCore: Const, Active, Duplicated, Annotation
 using EnzymeCore.EnzymeRules: EnzymeRules, RevConfigWidth, augmented_rule_return_type, needs_primal, needs_shadow, runtime_activity
 using ForwardDiff: Dual, Partials, value, partials
 
 struct DeviceTag end
-const Smile = EuropeanOptionSmile{<:Any, <:Any, <:CuArray}
-const Kernel = Union{BlackScholesKernel, LognormalMixtureKernel}
+const Smile = OptionSmile{<:SingleOption, <:Any, <:Any, <:CuArray}
+const Kernel = AnalyticKernel
 
 onehot(::Type{T}, j, ::Val{P}) where {T, P} = Partials(ntuple(i -> T(i == j), Val(P)))
 struct SeededPrice{K, P}
@@ -78,5 +78,19 @@ function EnzymeRules.reverse(config::RevConfigWidth{1}, ::Const{typeof(Financial
     dm = model isa Active ? kernel_cotangent(cotangent, model.val) : nothing
     return (nothing, dm, S0 isa Active ? cotangent(S0.val, P - 4) : nothing, nothing, nothing, nothing, nothing, nothing)
 end
+
+# A surface on the host in CudaMode (#23): the arrays of its quotes move to the device inside the call that is differentiated, and Enzyme fails on that copy
+# (EnzymeAD/Enzyme.jl#4094, AssertionError num_inline_roots). The cotangent of the copy, moved back.
+const HostArray = Union{Array, BitArray}
+function EnzymeRules.augmented_primal(config::RevConfigWidth{1}, ::Const{typeof(FinancialClosedForms.quotes_in_mode)}, ::Type{RT}, x::Annotation{<:HostArray}, mode::Const{CudaMode}) where {RT}
+    y = FinancialClosedForms.quotes_in_mode(x.val, mode.val)
+    shadow = needs_shadow(config) ? zero(y) : nothing
+    return augmented_rule_return_type(config, RT)(needs_primal(config) ? y : nothing, shadow, shadow)
+end
+function EnzymeRules.reverse(config::RevConfigWidth{1}, ::Const{typeof(FinancialClosedForms.quotes_in_mode)}, ::Type{RT}, shadow, x::Annotation{<:HostArray}, mode::Const{CudaMode}) where {RT}
+    x isa Duplicated && shadow !== nothing && add_cotangent!(config, x.val, x.dval, Array(shadow))
+    return (nothing, nothing)
+end
+EnzymeRules.inactive(::typeof(FinancialClosedForms.host_positions), args...) = nothing
 
 end # module
