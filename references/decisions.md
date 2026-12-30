@@ -132,6 +132,8 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
   curves at every call, spreads them over the quotes where the strikes are, and calls `quote_prices`.
 - **Why:** a caller such as FinancialCalibrator prices every method in the same way, on a plan, without the name of this one (the author's choice). Supersedes the first alternative rejected in D-009.
 - **Alternatives:** the rates kept in the structure of the plan: a constant for differentiation, which `with_market` keeps: zero derivatives in the market without an error, and the old rates on a new market.
+- **In `CudaMode` with the surface on the host** the rates are spread over the quotes on the host and moved once, by `quotes_in_mode`, a function of its own for its Enzyme rule on CUDA: Enzyme fails on that copy
+  (EnzymeAD/Enzyme.jl#4094, Enzyme 0.13.243).
 - **Consequences:** `quote_prices` stays until FinancialCalibrator no longer calls it. A surface of binary options is priced a maturity at a time, by FinancialMonteCarlo's method.
 - **Status:** active
 

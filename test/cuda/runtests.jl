@@ -93,6 +93,21 @@ CUDA.allowscalar(false)
         @test Mooncake.value_and_gradient!!(cache, f_device, x0)[2][2] ≈ reference rtol = 1e-10
         @test Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(f_device), x0)[1] ≈ reference rtol = 1e-10
     end
+    # the surface in the numbers of the market too: the arrays that move to the device inside the call carry derivatives
+    @testset "a surface in the volatility, the spot, a rate and a dividend" begin
+        Ks = [strikes, strikes[4:end]]
+        surface = FinancialMonteCarlo.EuropeanOptionSurface([0.5, 1.5], Ks, [K .>= 100 for K in Ks])
+        curve(first_rate) = FinancialMonteCarlo.ImpliedCurve((first_rate, 0.02), (0.5, 1.5))
+        total(x, method) = sum(pricer(BlackScholesProcess(x[1]), FinancialMonteCarlo.Underlying(x[2], curve(x[4])), ZeroRate(curve(x[3])), method, surface))
+        f_device(x) = total(x, AnalyticMethod(; mode = FinancialMonteCarlo.CudaMode()))
+        x1 = [0.2, 100.0, 0.01, 0.015]
+        reference = ForwardDiff.gradient(x -> total(x, AnalyticMethod()), x1)
+        @test ForwardDiff.gradient(f_device, x1) ≈ reference rtol = 1e-10
+        @test Zygote.gradient(f_device, x1)[1] ≈ reference rtol = 1e-10
+        cache = Mooncake.prepare_gradient_cache(f_device, x1)
+        @test Mooncake.value_and_gradient!!(cache, f_device, x1)[2][2] ≈ reference rtol = 1e-10
+        @test Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(f_device), x1)[1] ≈ reference rtol = 1e-10
+    end
     # cash-or-nothing options (#14)
     @testset "binary options, $name" for ((name, model), (_, x0)) in zip(models, x0s)
         smile(K, isCall) = FinancialMonteCarlo.OptionSmile{FinancialMonteCarlo.BinaryEuropeanOption}(1.5, K, isCall)

@@ -5,7 +5,7 @@
 | Load | Why |
 |:--|:--|
 | `quote_prices.jl` | `quote_prices(model, S0, K, r, d, T, isCall)`, the callable of one quote (`QuotePrice`) and the host broadcasts (`model_quote_prices`) |
-| `surface.jl` | `pricer` of a `EuropeanOptionSurface`, so `solve(plan, surface)` too: the flat rates of each maturity, spread over the quotes, then `quote_prices` (D-011) |
+| `surface.jl` | `pricer` of a `EuropeanOptionSurface`, so `solve(plan, surface)` too: the flat rates of each maturity, spread over the quotes on the host (`host_positions`) and moved to the mode (`quotes_in_mode`, with an Enzyme rule on CUDA), then `quote_prices` (D-011) |
 | `src/01_method/CONTEXT.md`, `src/02_models/CONTEXT.md` | the kernels it builds, `shifted_mixture_prices` |
 | `references/decisions.md` | D-009, D-011 |
 
