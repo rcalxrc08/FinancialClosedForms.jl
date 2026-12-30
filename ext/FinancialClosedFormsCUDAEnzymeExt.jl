@@ -5,15 +5,15 @@
 module FinancialClosedFormsCUDAEnzymeExt
 
 using CUDA: CuArray
-using FinancialMonteCarlo: BaseProcess, EuropeanOptionSmile
-using FinancialClosedForms: FinancialClosedForms, BlackScholesKernel, LognormalMixtureKernel, analytic_kernel, kernel_cotangent, kernel_leaf_count, map_kernel_leaves
+using FinancialMonteCarlo: BaseProcess, OptionSmile
+using FinancialClosedForms: FinancialClosedForms, AnalyticKernel, SingleOption, analytic_kernel, kernel_cotangent, kernel_leaf_count, map_kernel_leaves
 using EnzymeCore: Const, Active, Duplicated, Annotation
 using EnzymeCore.EnzymeRules: EnzymeRules, RevConfigWidth, augmented_rule_return_type, needs_primal, needs_shadow, runtime_activity
 using ForwardDiff: Dual, Partials, value, partials
 
 struct DeviceTag end
-const Smile = EuropeanOptionSmile{<:Any, <:Any, <:CuArray}
-const Kernel = Union{BlackScholesKernel, LognormalMixtureKernel}
+const Smile = OptionSmile{<:SingleOption, <:Any, <:Any, <:CuArray}
+const Kernel = AnalyticKernel
 
 onehot(::Type{T}, j, ::Val{P}) where {T, P} = Partials(ntuple(i -> T(i == j), Val(P)))
 struct SeededPrice{K, P}

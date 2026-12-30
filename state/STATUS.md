@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth, this file is the index
-an agent reads first._ Updated: 2026-12-28
+an agent reads first._ Updated: 2026-12-30
 
 ## Current focus
+
+Branch `surface-broadcast`, not released: `pricer` of a `EuropeanOptionSurface` in one broadcast (#23, D-011), so that FinancialCalibrator prices every method on a plan (its #129), and cash-or-nothing options for every model
+(#14, D-012). FinancialCalibrator needs a release with both before its 0.9.0.
 
 0.1.9 (2026-12-28, LocalRegistry), #15 (PR #21, D-010): the derivative of `pricer` in the rate or in the dividend yield alone, which threw a MethodError. On the GPU with ForwardDiff, Zygote and Mooncake
 (`test/cuda`). FinancialFFT can drop its workaround (`reference_price` in `src/05_methods/control_variate.jl`).

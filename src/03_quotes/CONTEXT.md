@@ -5,8 +5,9 @@
 | Load | Why |
 |:--|:--|
 | `quote_prices.jl` | `quote_prices(model, S0, K, r, d, T, isCall)`, the callable of one quote (`QuotePrice`) and the host broadcasts (`model_quote_prices`) |
+| `surface.jl` | `pricer` of a `EuropeanOptionSurface`, so `solve(plan, surface)` too: the flat rates of each maturity, spread over the quotes, then `quote_prices` (D-011) |
 | `src/01_method/CONTEXT.md`, `src/02_models/CONTEXT.md` | the kernels it builds, `shifted_mixture_prices` |
-| `references/decisions.md` | D-009 |
+| `references/decisions.md` | D-009, D-011 |
 
 ## Process
 
@@ -24,5 +25,6 @@ One price per quote, in their order, where the arrays live.
 
 | Check | Expect |
 |:--|:--|
+| `test/runtests.jl`, "a surface in one broadcast" | the prices of the smile of each maturity within ulps, for constant rates and curves; the derivatives in the model and in the market against central differences, Enzyme without runtime activity |
 | `test/runtests.jl`, "quote_prices" | the prices of the smile of each maturity within ulps, the gradients of the four backends equal to 1e-12 |
 | `test/cuda/runtests.jl` | the same on the device |

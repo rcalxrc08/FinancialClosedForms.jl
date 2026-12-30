@@ -6,12 +6,12 @@
 module FinancialClosedFormsCUDAMooncakeExt
 
 using CUDA: CuArray
-using FinancialMonteCarlo: BaseProcess, EuropeanOptionSmile
-using FinancialClosedForms: FinancialClosedForms, BlackScholesKernel, LognormalMixtureKernel, analytic_kernel, kernel_cotangent, kernel_leaf_count, map_kernel_leaves
+using FinancialMonteCarlo: BaseProcess, OptionSmile
+using FinancialClosedForms: FinancialClosedForms, AnalyticKernel, SingleOption, analytic_kernel, kernel_cotangent, kernel_leaf_count, map_kernel_leaves
 using Mooncake: Mooncake, CoDual, NoRData, primal, tangent, rdata, zero_rdata, zero_tangent, primal_to_tangent!!, @is_primitive, DefaultCtx, ReverseMode
 using Mooncake.Nfwd: NDual
 
-@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialClosedForms.analytic_prices), Type, Union{BlackScholesKernel, LognormalMixtureKernel}, EuropeanOptionSmile{<:Any, <:Any, <:CuArray}}
+@is_primitive DefaultCtx ReverseMode Tuple{typeof(FinancialClosedForms.analytic_prices), Type, AnalyticKernel, OptionSmile{<:SingleOption, <:Any, <:Any, <:CuArray}}
 
 onehot(::Type{T}, j, ::Val{P}) where {T, P} = ntuple(i -> T(i == j), Val(P))
 # The kernel on duals and the strike seeded as the last partial: an isbits callable, which the device broadcast captures

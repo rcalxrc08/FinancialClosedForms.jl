@@ -7,6 +7,7 @@
 | `black_scholes.jl` | Black and Scholes: `BlackScholesKernel` (`blsprice`) (D-003) |
 | `lognormal_mixture.jl` | `LogNormalMixture` (`mixture_volatilities`, `mixture_component_weights`), `LognormalMixtureKernel` (Σ wⱼ `blkprice` with a shift), `mixture_price` |
 | `shifted.jl` | `ShiftedProcess{<:Union{BlackScholesProcess, LogNormalMixture}}` on the mixture kernel, `check_shift` |
+| `binary.jl` | `BinaryKernel`, the cash-or-nothing price (`blsbin`) from the numbers of the vanilla kernel (D-012, #14) |
 | `references/pricing.md` | the method a model defines |
 
 ## Process

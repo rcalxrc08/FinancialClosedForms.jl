@@ -29,6 +29,7 @@ FinancialClosedForms.quote_prices
 ```@docs
 FinancialClosedForms.BlackScholesKernel
 FinancialClosedForms.LognormalMixtureKernel
+FinancialClosedForms.BinaryKernel
 ```
 
 ## Index

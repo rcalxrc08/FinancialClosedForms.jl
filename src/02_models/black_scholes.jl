@@ -8,7 +8,7 @@
 The price of a European option under Black and Scholes at the strike `K`, `blsprice(S0, K, r, T, σ, d, isCall)` of
 FinancialToolbox: an isbits callable `(K, isCall) -> price`, so that a GPU broadcast captures it.
 """
-struct BlackScholesKernel{S, R, D, T_, Σ}
+struct BlackScholesKernel{S, R, D, T_, Σ} <: AnalyticKernel
     S0::S
     r::R
     d::D

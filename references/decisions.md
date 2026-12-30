@@ -108,7 +108,7 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
 - **Why:** a calibration prices a whole surface at each evaluation of its loss. Through `pricer` that is a broadcast per maturity and their concatenation: on the device a kernel, its
   launch and an allocation for each, and for Zygote a pullback for each. The market numbers do not depend on the parameters, so the caller keeps them as flat arrays.
 - **Alternatives:** a method of `pricer` for `EuropeanOptionSurface`: it would integrate the curves and spread them over the quotes at every call, which is what the caller has to avoid;
-  a plan of our own (D-006), whose code the back-ends would have to differentiate.
+  a plan of our own (D-006), whose code the back-ends would have to differentiate. The first one is now D-011.
 - **Consequences:** the device rules seed the numbers of a model, not of a kernel: a model whose fields are numbers, tuples of numbers or a model needs nothing. The cotangent
   of a model is built without its constructor (`kernel_cotangent`), as the derivative in a volatility may be zero or negative.
 - **Status:** active
@@ -124,4 +124,22 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
   Float32 from `pricer`), as the caller builds those arrays in the type it wants.
 - **Alternatives:** converting every `AbstractFloat` and nothing else (the proposal of #15): Mooncake's `NDual` is an `AbstractFloat` that carries derivatives, and a Float32 dual spot with a curve on Float64 times would
   give prices in Float64, which were in Float32.
+- **Status:** active
+
+## D-011 (2026-12-30, #23) A surface is priced in one broadcast by `pricer`
+
+- **Decision:** `pricer` with an `AnalyticMethod` and a `EuropeanOptionSurface`, so `solve(plan, surface)` too, computes the flat rate and the flat dividend yield of each maturity from the
+  curves at every call, spreads them over the quotes where the strikes are, and calls `quote_prices`.
+- **Why:** a caller such as FinancialCalibrator prices every method in the same way, on a plan, without the name of this one (the author's choice). Supersedes the first alternative rejected in D-009.
+- **Alternatives:** the rates kept in the structure of the plan: a constant for differentiation, which `with_market` keeps: zero derivatives in the market without an error, and the old rates on a new market.
+- **Consequences:** `quote_prices` stays until FinancialCalibrator no longer calls it. A surface of binary options is priced a maturity at a time, by FinancialMonteCarlo's method.
+- **Status:** active
+
+## D-012 (2026-12-30, #14) A cash-or-nothing option wraps the kernel of the model
+
+- **Decision:** `BinaryKernel(vanilla)` prices an option that pays 1 with the numbers of the kernel of the model and FinancialToolbox's `blsbin`. `pricer` chooses the kernel by the payoff (`payoff_kernel`). The
+  kernels share a supertype, `AnalyticKernel`, which the device rules take in place of a list of names, and `map_kernel_leaves` goes into a kernel inside another.
+- **Why:** a model still defines one method, `analytic_kernel`; the device rules need nothing for the new payoff.
+- **Alternatives:** a kernel for each payoff and model (two more kernels, the same numbers); the payoff as an argument of the kernels (a flag in the hot loop of the vanilla).
+- **Consequences:** no vectorized path: `blsbin` has none in FinancialToolbox. `strike_pricer` and `quote_prices` stay vanilla.
 - **Status:** active

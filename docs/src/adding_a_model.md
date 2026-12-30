@@ -27,7 +27,7 @@ it follows a few rules.</p>
 For example, Black and Scholes:
 
 ```julia
-struct BlackScholesKernel{S, R, D, T_, Σ}
+struct BlackScholesKernel{S, R, D, T_, Σ} <: AnalyticKernel
     S0::S
     r::R
     d::D
@@ -39,6 +39,9 @@ analytic_kernel(model::BlackScholesProcess, S0, r, d, T) = BlackScholesKernel(S0
 ```
 
 The formula itself comes from FinancialToolbox; a formula not there goes to FinancialToolbox first.
+
+The kernel prices calls and puts. For a cash-or-nothing option the package wraps it in a `BinaryKernel`, which reads its numbers: a new
+kernel, unlike a new model on one of the two kernels above, needs a method for `BinaryKernel{<:MyKernel}` to price them too.
 
 ## Rules for the kernel
 
@@ -54,9 +57,9 @@ The formula itself comes from FinancialToolbox; a formula not there goes to Fina
   with dual numbers, which a field typed by a composite type such as `NTuple{N, V}` cannot hold.
 - **Scalars and tuples, not arrays.** The kernel runs in a GPU thread, which cannot allocate, and reverse mode
   differentiates the indexing of an array element by element.
-- **Numbers or tuples of numbers as fields, nothing else.** On the device, Mooncake and Enzyme differentiate the kernel
+- **Numbers or tuples of numbers as fields, or another kernel.** On the device, Mooncake and Enzyme differentiate the kernel
   through one generic rule (#7): every number field, and every number in a tuple field, is seeded as a dual number
-  (`map_kernel_leaves`). A new kernel only joins the `Union` of the device rules.
+  (`map_kernel_leaves`). A new kernel is a subtype of `FinancialClosedForms.AnalyticKernel`, which those rules take.
 - **Checks outside the formula.** A domain check goes in `analytic_kernel`, as a named function marked
   `ChainRulesCore.@non_differentiable` that throws from a `@noinline` function; the Reactant extension skips it on traced
   numbers.

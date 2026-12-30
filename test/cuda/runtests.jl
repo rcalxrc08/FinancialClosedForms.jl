@@ -76,4 +76,37 @@ CUDA.allowscalar(false)
         reference = ForwardDiff.gradient(x -> sum(prices(x, market)), x1)
         @test Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(x -> sum(prices(x, device_market))), x1)[1] ≈ reference rtol = 1e-10
     end
+    # the surface of a plan in one kernel, vanilla quotes with a curve of rates (#23)
+    @testset "a surface, $name" for ((name, model), (_, x0)) in zip(models, x0s)
+        Ks = [strikes, strikes[4:end]]
+        surface = FinancialMonteCarlo.EuropeanOptionSurface([0.5, 1.5], Ks, [K .>= 100 for K in Ks])
+        cuda = AnalyticMethod(; mode = FinancialMonteCarlo.CudaMode())
+        curves = FinancialMonteCarlo.Underlying(100.0, FinancialMonteCarlo.ImpliedCurve([0.01, 0.02], [0.5, 1.5])), ZeroRate(FinancialMonteCarlo.ImpliedCurve([0.02, 0.01], [0.5, 1.5]))
+        on_device = pricer(model(x0), curves..., cuda, surface)
+        @test on_device isa CuVector{Float64}
+        @test Array(on_device) ≈ pricer(model(x0), curves..., AnalyticMethod(), surface) rtol = 1e-12
+        reference = ForwardDiff.gradient(x -> sum(pricer(model(x), curves..., AnalyticMethod(), surface)), x0)
+        f_device(x) = sum(pricer(model(x), curves..., cuda, surface))
+        @test ForwardDiff.gradient(f_device, x0) ≈ reference rtol = 1e-10
+        @test Zygote.gradient(f_device, x0)[1] ≈ reference rtol = 1e-10
+        cache = Mooncake.prepare_gradient_cache(f_device, x0)
+        @test Mooncake.value_and_gradient!!(cache, f_device, x0)[2][2] ≈ reference rtol = 1e-10
+        @test Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(f_device), x0)[1] ≈ reference rtol = 1e-10
+    end
+    # cash-or-nothing options (#14)
+    @testset "binary options, $name" for ((name, model), (_, x0)) in zip(models, x0s)
+        smile(K, isCall) = FinancialMonteCarlo.OptionSmile{FinancialMonteCarlo.BinaryEuropeanOption}(1.5, K, isCall)
+        binary_host, binary_device = smile(strikes, strikes .>= 100), smile(CuArray(strikes), CuArray(strikes .>= 100))
+        cuda = AnalyticMethod(; mode = FinancialMonteCarlo.CudaMode())
+        on_device = pricer(model(x0), und, zr, cuda, binary_device)
+        @test on_device isa CuVector{Float64}
+        @test Array(on_device) ≈ pricer(model(x0), und, zr, AnalyticMethod(), binary_host) rtol = 1e-12
+        reference = ForwardDiff.gradient(x -> sum(pricer(model(x), und, zr, AnalyticMethod(), binary_host)), x0)
+        f_device(x) = sum(pricer(model(x), und, zr, cuda, binary_device))
+        @test ForwardDiff.gradient(f_device, x0) ≈ reference rtol = 1e-10
+        @test Zygote.gradient(f_device, x0)[1] ≈ reference rtol = 1e-10
+        cache = Mooncake.prepare_gradient_cache(f_device, x0)
+        @test Mooncake.value_and_gradient!!(cache, f_device, x0)[2][2] ≈ reference rtol = 1e-10
+        @test Enzyme.gradient(Enzyme.Reverse, Enzyme.Const(f_device), x0)[1] ≈ reference rtol = 1e-10
+    end
 end

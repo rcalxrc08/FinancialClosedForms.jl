@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-**FinancialClosedForms.jl** prices European options (one option or a smile) of models with a closed form through
+**FinancialClosedForms.jl** prices European options, vanilla and cash-or-nothing (one option, a smile, a surface) of models with a closed form through
 FinancialMonteCarlo's `pricer(model, und, zero_rate, AnalyticMethod(), opt)`: Black and Scholes, lognormal mixtures and
 their shifted versions (displaced diffusion, the shifted lognormal mixture of Brigo and Mercurio). Generic in the number
 type, differentiable by every AD backend, on the GPU in `CudaMode`. Moved out of FinancialCalibrator (its #19), which
@@ -23,7 +23,7 @@ for this project (`kaimon.toml` pins the Julia); each contract's Verify table li
 
 Map: `src/FinancialClosedForms.jl` includes `01_method` (`AnalyticMethod`, the generic `pricer`) → `02_models`
 (`analytic_kernel` and the kernel of each model: `black_scholes.jl`, `lognormal_mixture.jl`,
-`shifted.jl`); `ext/` the Mooncake rule on CUDA and the Reactant
+`shifted.jl`, and `binary.jl` for the cash-or-nothing payoffs) → `03_quotes` (a surface in one broadcast); `ext/` the Mooncake rule on CUDA and the Reactant
 check; `test/` the suite (`test/cuda/` local GPU tests); `benchmark/` the BenchmarkTools suite; `docs/` the Documenter site (rcalxrc08.github.io/FinancialClosedForms.jl).
 
 Rules for every change (details in `references/conventions.md` and `references/autodiff.md`):
