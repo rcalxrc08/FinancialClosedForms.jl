@@ -12,7 +12,7 @@ using ArraysOfArrays: fused # the storage of a surface of FinancialMonteCarlo
 using ChainRulesCore
 using FinancialMonteCarlo
 using FinancialMonteCarlo: BlackScholesProcess, LogNormalMixture, ShiftedProcess
-using FinancialToolbox: blkprice, blsbin, blsprice
+using FinancialToolbox: blkprice, blsbin, blsprice, value_and_partials
 import FinancialMonteCarlo: pricer
 
 # 01: the method and the generic pricer of a model with a closed form (analytic_kernel)

@@ -376,14 +376,25 @@ const FCF = FinancialClosedForms
                 end
             end
         end
-        # Zygote in the surface: its maturities, where the rates and the dividends of the curves have a rule of their own (#25)
-        @testset "$name, Zygote in the maturities" for (name, (model_of, x)) in model_cases, rate in curves(Float64), dividend in curves(Float64)
+        # Zygote's gradient is inferred, for few quotes and for many: a choice of the formula that Zygote sees made it dynamic (#27)
+        @testset "$name, Zygote inferred" for (name, (model_of, x)) in model_cases, strikes in (few, many)
+            surface = surface_of(Float64, strikes)
+            total(y) = sum(abs2, pricer(model_of(y), und, zr, AnalyticMethod(), surface))
+            gradient = (@inferred Zygote.gradient(total, x))[1]
+            reference = ForwardDiff.gradient(total, x)
+            @test largest_error(gradient, reference) <= 1e-12 * maximum(abs, reference)
+        end
+        # Zygote in the surface: its maturities, where the rates and the dividends of the curves have one of their own (#25), and its strikes
+        flags = [K .>= 100 for K in few]
+        @testset "$name, Zygote in the surface" for (name, (model_of, x)) in model_cases, rate in curves(Float64), dividend in curves(Float64)
             total(surface) = sum(abs2, pricer(model_of(x), FinancialMonteCarlo.Underlying(S0, dividend), ZeroRate(rate), AnalyticMethod(), surface)) / 100
-            at(T) = total(FinancialMonteCarlo.EuropeanOptionSurface(T, few, [K .>= 100 for K in few]))
+            at(T, strikes) = total(FinancialMonteCarlo.EuropeanOptionSurface(T, [strikes[1:3], strikes[4:5], strikes[6:9]], flags))
             inside = [0.3, 0.9, 2.2] # away from the nodes of the curves, where the integral has a kink
-            surface = FinancialMonteCarlo.EuropeanOptionSurface(inside, few, [K .>= 100 for K in few])
-            reference = central_gradient(at, inside)
-            @test largest_error(DI.gradient(total, AutoZygote(), surface).T, reference) <= 1e-6 * maximum(abs, reference)
+            surface = FinancialMonteCarlo.EuropeanOptionSurface(inside, few, flags)
+            derivative, strikes = DI.gradient(total, AutoZygote(), surface), reduce(vcat, few)
+            in_maturities, in_strikes = central_gradient(T -> at(T, strikes), inside), central_gradient(K -> at(inside, K), strikes)
+            @test largest_error(derivative.T, in_maturities) <= 1e-6 * maximum(abs, in_maturities)
+            @test largest_error(reduce(vcat, derivative.K), in_strikes) <= 1e-6 * maximum(abs, in_strikes)
         end
         # the last two maturities of another surface, on its storage, which holds the quotes of the first one too
         whole = surface_of(Float64, few)
@@ -391,6 +402,12 @@ const FCF = FinancialClosedForms
         part = FinancialMonteCarlo.EuropeanOptionSurface(maturities[2:3], last_two(whole.K), last_two(whole.isCall))
         @test length(fused(part.K)) > sum(length, part.K)
         @test largest_error(pricer(BlackScholesProcess(0.2), und, zr, AnalyticMethod(), part), pricer(BlackScholesProcess(0.2), und, zr, AnalyticMethod(), whole)[4:end]) <= 50 * eps(S0)
+        alone = FinancialMonteCarlo.EuropeanOptionSurface(maturities[2:3], few[2:3], flags[2:3])
+        in_volatility_and_spot(surface, backend) = DI.gradient(x -> sum(abs2, pricer(BlackScholesProcess(x[1]), FinancialMonteCarlo.Underlying(x[2], 0.01), zr, AnalyticMethod(), surface)), backend, [0.2, S0])
+        @testset "part of a storage, $name" for (name, backend) in all_backends
+            reference = in_volatility_and_spot(alone, AutoForwardDiff())
+            @test largest_error(in_volatility_and_spot(part, backend), reference) <= 1e-12 * maximum(abs, reference)
+        end
         @test_throws MethodError pricer(VarianceGammaProcess(0.2, -0.03, 0.16), und, zr, AnalyticMethod(), surface_of(Float64, few))
     end
 

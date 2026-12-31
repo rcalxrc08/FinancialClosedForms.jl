@@ -76,8 +76,13 @@ end
 # the mixture where κ > 0, the forward elsewhere, in one type (`promote`, as the kernel)
 @inline select_price(positive, mixture, linear) = ifelse(positive, promote(mixture, linear)...)
 function analytic_prices(::Type{PT}, k::LognormalMixtureKernel, opt::HostSmile) where {PT}
-    mixture_broadcasts(opt.K) || return kernel_prices(PT, k, opt)
-    return as_prices(PT, shifted_mixture_prices(k.F, k.shift, k.σ, k.w, opt.K, k.r, k.T, opt.isCall))
+    return as_prices(PT, mixture_smile_prices(k.F, k.shift, k.σ, k.w, opt.K, k.r, k.T, opt.isCall))
+end
+# The choice of the formula, in a function with a reverse rule: Zygote does not see the branch. It limits the size of the types that it records for one (its
+# MAX_BRANCHY_PULLBACK_NODES), these two formulas are above the limit, and everything around them was dynamic: a fifth of the gradient of a loss (#27).
+function mixture_smile_prices(F, shift, σ, w, K, r, T, isCall)
+    mixture_broadcasts(K) || return LognormalMixtureKernel(F, shift, σ, w, r, T).(K, isCall)
+    return shifted_mixture_prices(F, shift, σ, w, K, r, T, isCall)
 end
 # The forward, the shift, the rate and the maturity are numbers for a smile, vectors for the quotes of several maturities (quote_prices.jl)
 function shifted_mixture_prices(F, shift, σ, w, K, r, T, isCall)
@@ -90,3 +95,45 @@ function shifted_mixture_prices(F, shift, σ, w, K, r, T, isCall)
     return select_price.(positive, mixture, discount .* (isCall .* (F .- κ)))
 end
 
+# The price of a quote and its partial derivatives, those of FinancialToolbox's Black formula for each component: (price, those in (F, shift, K, r, T), in σ, in w)
+weighted_sum(w::Tuple{Any}, x::Tuple{Any}) = w[1] * x[1]
+weighted_sum(w::Tuple, x::Tuple) = muladd(w[1], x[1], weighted_sum(Base.tail(w), Base.tail(x)))
+@inline function mixture_value_and_partials(F, shift, σ::NTuple{N, Any}, w::NTuple{N, Any}, K, r, T, isCall) where {N}
+    κ = K - shift
+    positive = κ > 0
+    κ⁺ = ifelse(positive, κ, one(κ))
+    components = map(s -> value_and_partials(blkprice, F, κ⁺, r, T, s, isCall), σ)
+    prices = map(first, components)
+    ∂F, ∂κ, ∂r, ∂T = ntuple(i -> weighted_sum(w, map(c -> last(c)[i], components)), Val(4))
+    # the forward where κ ≤ 0
+    discount = exp(-r * T) * isCall
+    linear = discount * (F - κ)
+    of_quote(mixture, forward) = ifelse(positive, promote(mixture, forward)...)
+    in_strike = of_quote(∂κ, -discount)
+    value = of_quote(weighted_sum(w, prices), linear)
+    in_volatilities = map((c, x) -> of_quote(x * last(c)[5], zero(x)), components, w)
+    in_weights = map(x -> of_quote(x, zero(x)), prices)
+    return value, (of_quote(∂F, discount), -in_strike, in_strike, of_quote(∂r, -T * linear), of_quote(∂T, -r * linear)), in_volatilities, in_weights
+end
+# The cotangent of an argument of a broadcast: a sum for a number, one entry for each quote otherwise; `partial` takes the derivative out of the results of a quote
+function cotangent_of(::Number, partial, Δ, results)
+    total = zero(eltype(Δ)) * zero(partial(first(results)))
+    @inbounds @simd for i in eachindex(Δ, results)
+        total = muladd(Δ[i], partial(results[i]), total)
+    end
+    return total
+end
+cotangent_of(::AbstractArray, partial, Δ, results) = Δ .* partial.(results)
+cotangent_of(x::Tuple, partial, Δ, results) = Tangent{typeof(x)}(ntuple(j -> cotangent_of(x[j], y -> partial(y)[j], Δ, results), Val(length(x)))...)
+# no derivative in the shift of a model without one
+cotangent_of(::Bool, partial, Δ, results) = NoTangent()
+
+function ChainRulesCore.rrule(::typeof(mixture_smile_prices), F, shift, σ, w, K, r, T, isCall)
+    results = broadcast((F, shift, K, r, T, isCall) -> mixture_value_and_partials(F, shift, σ, w, K, r, T, isCall), F, shift, K, r, T, isCall)
+    function mixture_smile_prices_pullback(dy)
+        Δ = unthunk(dy)
+        of(x, i) = @thunk cotangent_of(x, y -> y[2][i], Δ, results)
+        return NoTangent(), of(F, 1), of(shift, 2), cotangent_of(σ, y -> y[3], Δ, results), cotangent_of(w, y -> y[4], Δ, results), of(K, 3), of(r, 4), of(T, 5), NoTangent()
+    end
+    return first.(results), mixture_smile_prices_pullback
+end

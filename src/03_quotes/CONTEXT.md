@@ -13,7 +13,7 @@
 
 - One broadcast over the quotes of every maturity: the kernel of a model (`analytic_kernel`) is built for each quote, from the rate, the dividend yield and
   the maturity next to its strike. A new model needs nothing here.
-- On host arrays Black and Scholes and the mixtures broadcast FinancialToolbox's formulas (D-004), from `MIXTURE_BROADCAST_MIN_STRIKES` quotes for the mixtures.
+- On host arrays Black and Scholes and the mixtures broadcast FinancialToolbox's formulas (D-004), from `MIXTURE_BROADCAST_MIN_STRIKES` quotes for the mixtures (`mixture_quote_prices`, with a ChainRules rule: D-013).
 - On the device the rules of Mooncake and Enzyme seed the numbers of the model (`map_kernel_leaves`, through the model of a `ShiftedProcess` too), the spot, and
   the four numbers of the quote, in one broadcast (D-005).
 
@@ -25,6 +25,6 @@ One price per quote, in their order, where the arrays live.
 
 | Check | Expect |
 |:--|:--|
-| `test/runtests.jl`, "a surface in one broadcast" | the prices of the smile of each maturity within ulps, for constant rates and curves; the derivatives in the model and in the market against central differences, Enzyme without runtime activity; Zygote in the maturities, with each kind of curve |
+| `test/runtests.jl`, "a surface in one broadcast" | the prices of the smile of each maturity within ulps, for constant rates and curves; the derivatives in the model and in the market against central differences, Enzyme without runtime activity; Zygote in the maturities and the strikes, with each kind of curve; Zygote's gradient inferred, for few quotes and for many; a surface that is a part of a larger storage |
 | `test/runtests.jl`, "quote_prices" | the prices of the smile of each maturity within ulps, the gradients of the four backends equal to 1e-12 |
 | `test/cuda/runtests.jl` | the same on the device |

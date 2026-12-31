@@ -1,6 +1,6 @@
 name = "FinancialClosedForms"
 uuid = "af029175-add0-461f-9561-1d9cd36e3f1f"
-version = "0.1.11"
+version = "0.1.12"
 authors = ["Nicola Scaramuzzino <nicola.scaramuzzino@yandex.com>"]
 
 [deps]
@@ -19,6 +19,7 @@ Reactant = "3c362404-f566-11ee-1572-e11a4b42c853"
 [extensions]
 FinancialClosedFormsCUDAEnzymeExt = ["CUDA", "EnzymeCore", "ForwardDiff"]
 FinancialClosedFormsCUDAMooncakeExt = ["CUDA", "Mooncake"]
+FinancialClosedFormsMooncakeExt = "Mooncake"
 FinancialClosedFormsReactantExt = "Reactant"
 
 [compat]

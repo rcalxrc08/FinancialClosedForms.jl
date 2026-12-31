@@ -22,7 +22,8 @@ it follows a few rules.</p>
   the broadcast of those formulas over `smile.K` and `smile.isCall` on host arrays, which FinancialToolbox ≥ 0.8.4
   vectorizes (the kernel is one scalar call per strike); its result goes through `as_prices(PT, prices)`. Each broadcast
   has a fixed cost under reverse-mode AD: when the formulas take more than one, time the gradients on small smiles too,
-  and keep the kernel below the size where they win (the mixtures: `mixture_broadcasts`, from 32 strikes on).
+  and keep the kernel below the size where they win (the mixtures: `mixture_broadcasts`, from 32 strikes on). Make that
+  choice inside a function with a ChainRules rule: seen by Zygote, a branch between two large formulas makes the whole gradient dynamic.
 
 For example, Black and Scholes:
 

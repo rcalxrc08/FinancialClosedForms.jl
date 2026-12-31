@@ -5,6 +5,9 @@ an agent reads first._ Updated: 2026-12-31
 
 ## Current focus
 
+0.1.12 (2026-12-31), #27, D-013: one reverse rule for the mixtures, with the choice of the formula inside, which Zygote saw as a branch that made the whole gradient dynamic; a Mooncake rule for the numbers of the maturities spread over the
+quotes. The loss gradient of FinancialCalibrator with Zygote (99 quotes, idle PC): shifted mixture 136 to 79 μs, mixture 115 to 80; with Mooncake Black–Scholes 89 to 75, mixtures 145 to 125. The other backends as before.
+
 0.1.11 (2026-12-31), #25: reverse rules for the flat rates of the maturities of a surface, which Zygote traced one by one (`references/autodiff.md`): the loss gradient of FinancialCalibrator with Zygote is 17% faster on
 Black and Scholes and 9% on a mixture. The prices and the other backends do not change.
 
