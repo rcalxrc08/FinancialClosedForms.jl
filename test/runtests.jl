@@ -376,6 +376,15 @@ const FCF = FinancialClosedForms
                 end
             end
         end
+        # Zygote in the surface: its maturities, where the rates and the dividends of the curves have a rule of their own (#25)
+        @testset "$name, Zygote in the maturities" for (name, (model_of, x)) in model_cases, rate in curves(Float64), dividend in curves(Float64)
+            total(surface) = sum(abs2, pricer(model_of(x), FinancialMonteCarlo.Underlying(S0, dividend), ZeroRate(rate), AnalyticMethod(), surface)) / 100
+            at(T) = total(FinancialMonteCarlo.EuropeanOptionSurface(T, few, [K .>= 100 for K in few]))
+            inside = [0.3, 0.9, 2.2] # away from the nodes of the curves, where the integral has a kink
+            surface = FinancialMonteCarlo.EuropeanOptionSurface(inside, few, [K .>= 100 for K in few])
+            reference = central_gradient(at, inside)
+            @test largest_error(DI.gradient(total, AutoZygote(), surface).T, reference) <= 1e-6 * maximum(abs, reference)
+        end
         # the last two maturities of another surface, on its storage, which holds the quotes of the first one too
         whole = surface_of(Float64, few)
         last_two(A) = VectorOfArrays(fused(A), A.elem_ptr[2:4], A.kernel_size[2:3])

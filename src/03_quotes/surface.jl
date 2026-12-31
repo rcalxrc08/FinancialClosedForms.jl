@@ -29,16 +29,38 @@ function pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo
     return quote_prices(model, und.S0, K, of_quotes(r), of_quotes(d), of_quotes(maturities), isCall)
 end
 flat_rates(::Type{FT}, curve, maturities) where {FT} = [flat_rate(FT, curve, T) for T in maturities]
+# Reverse rules for Zygote (#25), which traced each maturity also where only the model is differentiated: half the time of a Black–Scholes gradient. The rule of the integral of a
+# curve is that of FinancialMonteCarlo; a curve without one, as the difference of two, is traced as before.
+function ChainRulesCore.rrule(::typeof(flat_rates), ::Type{FT}, rate::Number, maturities) where {FT}
+    flat_rates_pullback(dy) = (NoTangent(), NoTangent(), sum(unthunk(dy)), ZeroTangent())
+    return flat_rates(FT, rate, maturities), flat_rates_pullback
+end
+function ChainRulesCore.rrule(::typeof(flat_rates), ::Type{FT}, curve::FinancialMonteCarlo.NodeCurve, maturities) where {FT}
+    rates = flat_rates(FT, curve, maturities)
+    # of integral(curve, T) / T
+    function of_maturity(T, rate, dy)
+        w = dy / T
+        _, dcurve, dT = last(ChainRulesCore.rrule(FinancialMonteCarlo.integral, curve, T))(w)
+        return dcurve, muladd(-w, rate, dT)
+    end
+    function flat_rates_pullback(dy)
+        parts = of_maturity.(maturities, rates, unthunk(dy))
+        return NoTangent(), NoTangent(), sum(first, parts), last.(parts)
+    end
+    return rates, flat_rates_pullback
+end
 
 # The quotes of a surface as one array, those between its first and last offset: the storage may be longer. Not `flatview`, typed as a union (the prices would
 # not be inferred), and no branch between the storage and a copy: Enzyme cannot tell whether the result is constant (EnzymeRuntimeActivityError).
 # A copy on the host, where a view would miss the vectorized formulas; elsewhere a view, which is an array of the device and costs no kernel.
-function stored_quotes(A)
+stored_quotes(A) = quotes_between(fused(A), stored_range(A))
+quotes_between(x::Union{Array, BitArray}, range) = x[range]
+quotes_between(x::AbstractArray, range) = view(x, range)
+function stored_range(A)
     offsets = FinancialMonteCarlo.maturity_offsets(A)
-    return quotes_between(fused(A), first(offsets), last(offsets) - 1)
+    return first(offsets):(last(offsets)-1)
 end
-quotes_between(x::Union{Array, BitArray}, i, j) = x[i:j]
-quotes_between(x::AbstractArray, i, j) = view(x, i:j)
+ChainRulesCore.@non_differentiable stored_range(::Any)
 
 # An array of the quotes where the mode computes. A function of its own for its rule in the extension of Enzyme on CUDA: Enzyme fails on the copy from the host to
 # the device (EnzymeAD/Enzyme.jl#4094).

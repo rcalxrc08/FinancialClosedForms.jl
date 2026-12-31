@@ -25,6 +25,6 @@ One price per quote, in their order, where the arrays live.
 
 | Check | Expect |
 |:--|:--|
-| `test/runtests.jl`, "a surface in one broadcast" | the prices of the smile of each maturity within ulps, for constant rates and curves; the derivatives in the model and in the market against central differences, Enzyme without runtime activity |
+| `test/runtests.jl`, "a surface in one broadcast" | the prices of the smile of each maturity within ulps, for constant rates and curves; the derivatives in the model and in the market against central differences, Enzyme without runtime activity; Zygote in the maturities, with each kind of curve |
 | `test/runtests.jl`, "quote_prices" | the prices of the smile of each maturity within ulps, the gradients of the four backends equal to 1e-12 |
 | `test/cuda/runtests.jl` | the same on the device |

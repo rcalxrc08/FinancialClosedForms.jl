@@ -1,9 +1,12 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth, this file is the index
-an agent reads first._ Updated: 2026-12-30
+an agent reads first._ Updated: 2026-12-31
 
 ## Current focus
+
+0.1.11 (2026-12-31), #25: reverse rules for the flat rates of the maturities of a surface, which Zygote traced one by one (`references/autodiff.md`): the loss gradient of FinancialCalibrator with Zygote is 17% faster on
+Black and Scholes and 9% on a mixture. The prices and the other backends do not change.
 
 0.1.10 (2026-12-31, LocalRegistry), PR #24: `pricer` of a `EuropeanOptionSurface` in one broadcast (#23, D-011), so that FinancialCalibrator prices every method on a plan (its #129), and cash-or-nothing options for every model
 (#14, D-012). FinancialCalibrator 0.9.0 needs it. Measured against 0.1.9 on an idle PC: `solve` on a surface 1.7 to 7 times faster on the CPU and 2.8 on the MX150, `quote_prices` and the smiles within 3%, Zygote on a smile 0 to 3% slower (4 more allocations for the mixture).
