@@ -145,3 +145,13 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
 - **Alternatives:** a kernel for each payoff and model (two more kernels, the same numbers); the payoff as an argument of the kernels (a flag in the hot loop of the vanilla).
 - **Consequences:** no vectorized path: `blsbin` has none in FinancialToolbox. `strike_pricer` and `quote_prices` stay vanilla.
 - **Status:** active
+
+## D-013 (2026-12-31, #27) The mixtures have a reverse rule, with the choice of the formula inside
+
+- **Decision:** `mixture_smile_prices` (a smile) and `mixture_quote_prices` (the quotes of several maturities) choose between the kernel and the broadcasts of FinancialToolbox's formulas (D-004), and have a ChainRules rule each. The rule has no choice: one broadcast of
+  `mixture_value_and_partials`, the price and its derivatives in every input, from `value_and_partials` of FinancialToolbox. The cotangents of numbers and arrays are lazy.
+- **Why:** Zygote differentiates a branch, but records its pullbacks without types when they are large, and the whole gradient of a loss was dynamic. Gradient of the loss of FinancialCalibrator in the parameters, 99 quotes, on a phone (aarch64), with the rule of its loss typed and the curves of
+  FinancialMonteCarlo without allocations: mixture 201 to 115 μs, 662 to 106 allocations; with 9 quotes, the prices alone, 62 to 19 μs.
+- **Alternatives:** no choice, always the broadcasts: 2 to 3 times slower with Mooncake for few quotes, slower prices below 32; `Val` from a constant function: half of the gain; the choice kept in the plan: `pricer` without a plan would not have it.
+- **Consequences:** a change of the formula of the mixtures changes its rule too; the tests compare both with ForwardDiff on both sides of the threshold and below the shift. Mooncake and Enzyme differentiate the code, not the rule.
+- **Status:** active

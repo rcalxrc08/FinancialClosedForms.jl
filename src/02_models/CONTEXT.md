@@ -17,7 +17,7 @@ everything that does not depend on the strike). If its price is FinancialToolbox
 broadcasts them over the strikes of a smile on host arrays, `analytic_prices(PT, kernel, ::HostSmile)` (vectorized by
 FinancialToolbox ≥ 0.8.4; D-004, #3): Black and Scholes and the mixtures have one, the mixtures from
 `MIXTURE_BROADCAST_MIN_STRIKES` = 32 strikes on (below, their dozen broadcasts cost more under reverse-mode AD than the
-kernel, #5). The candidate models are listed in #2 (continues #1, moved from
+kernel, #5). The choice is made in `mixture_smile_prices` and `mixture_quote_prices` (stage 03), which have one ChainRules rule each, on `mixture_value_and_partials`: Zygote must not see the branch (D-013, #27). The candidate models are listed in #2 (continues #1, moved from
 FinancialCalibrator#19); one PR each, checked against FinancialFFT or Monte Carlo.
 
 ## Outputs

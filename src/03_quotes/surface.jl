@@ -25,9 +25,11 @@ function pricer(model::FinancialMonteCarlo.BaseProcess, und::FinancialMonteCarlo
     d = flat_rates(FT, FinancialMonteCarlo.dividend(und), maturities)
     # a number per maturity, spread over its quotes on the host and moved once: no kernel on the device
     maturity_of = host_positions(surface)
-    of_quotes(x) = quotes_in_mode(x[maturity_of], mode)
+    of_quotes(x) = quotes_in_mode(over_quotes(x, maturity_of), mode)
     return quote_prices(model, und.S0, K, of_quotes(r), of_quotes(d), of_quotes(maturities), isCall)
 end
+# A number per maturity, spread over its quotes. A function of its own for its rule in the extension of Mooncake, which records each element otherwise (#27).
+over_quotes(x, maturity_of) = x[maturity_of]
 flat_rates(::Type{FT}, curve, maturities) where {FT} = [flat_rate(FT, curve, T) for T in maturities]
 # Reverse rules for Zygote (#25), which traced each maturity also where only the model is differentiated: half the time of a Black–Scholes gradient. The rule of the integral of a
 # curve is that of FinancialMonteCarlo; a curve without one, as the difference of two, is traced as before.
