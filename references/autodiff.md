@@ -14,6 +14,9 @@ An input may carry derivatives alone, the others plain floats (#15, D-010): no n
 derivatives, and the type of the prices is promoted with every input. The gradient of all the inputs at once does not test it: there they have one type. A curve
 integrates in its own type, so the flat rate goes through `as_rate`: a plain float takes the type of the spot and of the maturity, a dual rate on a plain spot stays as it is.
 
+Zygote traced the flat rate and the flat dividend yield of each maturity of a surface, also where only the model is differentiated: `flat_rates` has a ChainRules rule for a number and one for a curve, on the rule of
+FinancialMonteCarlo's `integral` (#25, 2026-12-31). The range of the quotes in the storage (`stored_range`) is a constant.
+
 Checks: `test/runtests.jl` (the Zygote pullback of the kernel inferred and equal to ForwardDiff; Zygote and Mooncake
 gradients of a smile against ForwardDiff; Zygote, Mooncake and Enzyme through a plan; every input alone with every backend and number type), `test/cuda/runtests.jl` (device, local).
 
