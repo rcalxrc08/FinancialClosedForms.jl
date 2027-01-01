@@ -29,4 +29,4 @@
 ## Outputs
 
 `julia --project=docs docs/make.jl` builds `docs/build`; `.github/workflows/DeployPage.yml` publishes it with GitHub
-Pages (source "GitHub Actions") on every push to `master`, and builds a pull request that changes the docs (artifact `docs-preview`). Not linked from the author's website (by request).
+Pages (source "GitHub Actions") on every push to `master`, and builds a pull request that changes the docs (artifact `docs-preview`). The author's website links it since 2027-01-02.

@@ -1,9 +1,11 @@
 # Status
 
 _What is in flight. Layer 4: volatile, rewritten freely; GitHub issues are the source of truth, this file is the index
-an agent reads first._ Updated: 2026-12-31
+an agent reads first._ Updated: 2027-01-02
 
 ## Current focus
+
+Documentation redesigned (2027-01-01, #30): which model to choose and what each parameter does to a smile on the page of the models, the mathematics on its own page. The choices are in `references/docs_design.md`. The personal website links this package since 2027-01-02. Code: nothing unreleased.
 
 0.1.12 (2026-12-31), #27, D-013: one reverse rule for the mixtures, with the choice of the formula inside, which Zygote saw as a branch that made the whole gradient dynamic; a Mooncake rule for the numbers of the maturities spread over the
 quotes. The loss gradient of FinancialCalibrator with Zygote (99 quotes, idle PC): shifted mixture 136 to 79 μs, mixture 115 to 80; with Mooncake Black–Scholes 89 to 75, mixtures 145 to 125. The other backends as before.
