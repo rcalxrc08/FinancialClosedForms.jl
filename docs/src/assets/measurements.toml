@@ -1,0 +1,19 @@
+# The times shown in the charts of performance.md, measured by hand on the author's PC with benchmark/docs_tables.jl.
+# docs/figures.jl draws them.
+measured = "24 December 2026"
+cpu = "Intel Core i7-8550U, one thread"
+versions = "Julia 1.13.4 and FinancialClosedForms 0.1.6"
+
+# μs, a smile of 1, 100 and 1000 strikes
+[smile]
+strikes = [1, 100, 1000]
+black_scholes_float64 = [0.273, 3.6, 33.1]
+black_scholes_float32 = [0.228, 1.6, 12.4]
+mixture_float64 = [0.338, 11.6, 121.0]
+mixture_float32 = [0.303, 7.7, 43.8]
+
+# μs, a weighted sum of 100 prices: the smile, then its gradient
+[gradient]
+packages = ["the prices", "ForwardDiff", "Mooncake", "Zygote"]
+black_scholes = [3.6, 7.5, 12.6, 50.2]
+mixture = [11.6, 38.7, 58.9, 142.0]

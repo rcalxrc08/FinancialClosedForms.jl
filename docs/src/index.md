@@ -1,123 +1,109 @@
 ```@raw html
-<div class="fc-hero">
+<div class="fc-hero fc-hero-wide">
 <div class="fc-hero-text">
-<p class="fc-eyebrow">FinancialClosedForms.jl</p>
 ```
 
-# Exact Option Prices behind the Pricer Interface
+# Option prices that have a formula
 
 ```@raw html
-<p class="fc-lede">Closed-form prices of European options, through the same <code>pricer</code> call as Monte Carlo and
-Fourier methods: generic in the number type, differentiable by every AD backend, on the GPU in one broadcast.</p>
-<nav class="fc-cta">
-<a class="fc-btn fc-btn-primary" href="#Quick-start">Get Started <span aria-hidden="true">→</span></a>
-<a class="fc-btn" href="https://github.com/rcalxrc08/FinancialClosedForms.jl">View on GitHub</a>
+<p class="fc-lede">FinancialClosedForms.jl gives the exact price of a European option in the models that have one: Black–Scholes, lognormal mixtures, and both with a shift. It is a method for the <code>pricer</code> of FinancialMonteCarlo.jl, so it takes the place of a simulation without another change in your code.</p>
+<nav class="fc-cta" aria-label="Start here">
+<a class="fc-btn fc-btn-primary" href="models/">Choose a model</a>
+<a class="fc-btn" href="https://github.com/rcalxrc08/FinancialClosedForms.jl">View the source on GitHub</a>
 </nav>
-<pre class="fc-hero-code"><code><span class="k">mixture</span> = LogNormalMixture((0.12, 0.35), (0.6,))
-<span class="k">model</span> = ShiftedProcess(mixture, -0.3)
-<span class="k">method</span> = AnalyticMethod()  <span class="c"># or a Monte Carlo</span>
-pricer(model, und, rate, method, smile)</code></pre>
 </div>
-<figure class="fc-hero-figure">
-<img src="assets/figures/smiles-dark.svg" alt="Implied volatility of the closed-form prices of Black and Scholes and of the shifted lognormal mixture for three shifts">
-<img src="assets/figures/smiles-light.svg" alt="Implied volatility of the closed-form prices of Black and Scholes and of the shifted lognormal mixture for three shifts">
-<figcaption>The smiles of the closed forms, computed with the package when this site was built: the mixture gives the convexity, the shift the skew.</figcaption>
-</figure>
-</div>
+<div class="fc-pair">
+<div class="fc-pair-code">
 ```
-
-## Quick start
-
-The package is registered in a private registry, next to the packages it works with:
-
-```julia
-using Pkg
-Pkg.Registry.add(url = "https://github.com/rcalxrc08/LocalRegistry.git")
-Pkg.add(["FinancialClosedForms", "FinancialMonteCarlo"])
-```
-
-A smile of the shifted lognormal mixture, priced exactly and by Monte Carlo:
 
 ```@example home
 using FinancialClosedForms, FinancialMonteCarlo
+using FinancialToolbox
 
-und = Underlying(100.0, 0.01)   # spot and dividend yield
-# volatilities, weights, shift
-model = ShiftedProcess(LogNormalMixture((0.12, 0.35), (0.6,)), -0.3)
-smile = EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
+# an asset, a rate, and a smile of 46 options
+S, d, r, T = 100.0, 0.01, 0.02, 1.0
+und, rate = Underlying(S, d), ZeroRate(r)
+strikes = collect(60.0:2.0:150.0)
+is_call = strikes .> S
+smile = EuropeanOptionSmile(T, strikes, is_call)
 
-exact = pricer(model, und, ZeroRate(0.02), AnalyticMethod(), smile)
-paths = MonteCarloConfiguration(2^14, 50; sampling = SobolMC())
-simulated = pricer(model, und, ZeroRate(0.02), paths, smile)
-[exact simulated]
+# volatility of 12% or 35%, with weights 60% and 40%
+mixture = LogNormalMixture((0.12, 0.35), (0.6,))
+
+# the implied volatilities of the model with a shift
+function volatilities(shift)
+    model = ShiftedProcess(mixture, shift)
+    prices = pricer(model, und, rate, AnalyticMethod(), smile)
+    return blsimpv.(S, strikes, r, T, prices, d, is_call)
+end
+shifts = [-0.3, 0.0, 0.3]
+smiles = volatilities.(shifts)
+extrema.(smiles)
 ```
 
-Code that prices through FinancialMonteCarlo's plans (`init`, `solve`, `with_model`, `with_market`), such as a calibration
-with FinancialCalibrator, takes `AnalyticMethod` like any other method. A closed form has nothing worth keeping
-between two calls, so `solve` costs what `pricer` does and gives the same prices:
-
-```@example home
-plan = init(AnalyticMethod(), model, und, ZeroRate(0.02))
-solve(plan, smile) == exact
+```@raw html
+</div>
+<figure class="fc-pair-figure">
+<img src="assets/figures/hero-dark.svg" width="960" height="720" alt="Three smiles of implied volatility by strike. With a negative shift low strikes have the higher volatility, with a positive one high strikes do.">
+<img src="assets/figures/hero-light.svg" width="960" height="720" alt="Three smiles of implied volatility by strike. With a negative shift low strikes have the higher volatility, with a positive one high strikes do.">
+<figcaption>The same mixture with three shifts. The two volatilities bend the smile, and the shift tilts it. An equity index looks like the line with the negative shift.</figcaption>
+</figure>
+</div>
+</div>
 ```
 
-A surface, the smiles of several maturities, is priced in one broadcast, and a cash-or-nothing option, which pays 1, by the same method:
+The code on this page runs each time the site is built, and the picture shows its result.
 
-```@example home
-surface = EuropeanOptionSurface([0.5, 1.0], [[90.0, 110.0], [80.0, 100.0, 120.0]], [[false, true], [false, true, true]])
-solve(plan, surface)
+## Install
+
+You need Julia 1.11 or later. The package is in a registry of its own, which you add once. Type `]` in the Julia prompt, then:
+
+```julia-repl
+pkg> registry add https://github.com/rcalxrc08/LocalRegistry.git
+pkg> add FinancialClosedForms FinancialMonteCarlo
 ```
-
-```@example home
-solve(plan, BinaryEuropeanOption(1.0, 100.0))
-```
-
-## The mathematics in short
-
-A European option under Black and Scholes has the price of Black's formula. If the law of the spot at the maturity is a mixture of lognormal laws with weights ``w_j``, the expectation of the payoff is the mixture of the expectations. With a
-shift ``\alpha F_T`` of the spot, ``F_T = S_0 e^{(r - d) T}``,
-
-```math
-C(T, K) = \sum_{j=1}^n w_j\, C_{\text{black}}\!\left((1 - \alpha) F_T,\, K - \alpha F_T,\, r,\, T,\, \eta_j\right).
-```
-
-The implied volatility near the money, for a short maturity, is
-
-```math
-\sigma(T, K) \approx (1 - \alpha)\, m + \frac{\alpha\, m}{2}\, x + \frac{1}{1 - \alpha} \left(\sum_j \frac{w_j}{\eta_j} - \frac1m\right) \frac{x^2}{2T},
-\qquad m = \sum_j w_j \eta_j, \quad x = \log\frac{K}{F_T} :
-```
-
-the mean volatility gives the level, the shift the skew, the spread of the volatilities the convexity. [The lognormal mixture](mixture.md) proves both formulas, the absence of static arbitrage and the local volatility of Brigo and Mercurio
-that FinancialMonteCarlo.jl simulates, and checks them with the package.
-
-## Models
-
-| Model | FinancialMonteCarlo process | Formula |
-|:--|:--|:--|
-| Black and Scholes | `BlackScholesProcess(σ)` | `blsprice` |
-| Lognormal mixture | `LogNormalMixture(η, λ)` | ``\sum_j w_j\, C_{\text{black}}(F, K, \eta_j)`` |
-| Displaced diffusion | `ShiftedProcess(BlackScholesProcess(σ), α)` | Black on the shifted forward and strike |
-| Shifted lognormal mixture (Brigo–Mercurio) | `ShiftedProcess(LogNormalMixture(η, λ), α)` | the mixture on the shifted forward and strike |
-
-The next models are listed in [issue #2](https://github.com/rcalxrc08/FinancialClosedForms.jl/issues/2).
 
 ## What it does
 
-`AnalyticMethod` is a method of FinancialMonteCarlo.jl's `pricer` interface. The same call prices a model by Monte Carlo or, with [FinancialFFT.jl](https://rcalxrc08.github.io/FinancialFFT.jl/), by Fourier methods, so a caller such as
-[FinancialCalibrator.jl](https://rcalxrc08.github.io/FinancialCalibrator.jl/) changes method and nothing else, and the numerical methods have exact prices to be tested against.
+### The exact price, with the same call as a simulation
 
-- **Exact**: the formulas are FinancialToolbox's `blsprice` and `blkprice`, with no quadrature and no simulation. A smile of 100 strikes of a mixture of three components takes about 12 μs on a laptop.
-- **Generic**: `Float32` in, `Float32` out. Dual numbers, Taylor series and traced Reactant numbers go through the same code.
-- **Differentiable**: ForwardDiff, Zygote, Mooncake and Enzyme, on the host and on the GPU.
-- **On the GPU**: a smile is one broadcast over its strikes, in `CudaMode`.
-- **Extensible**: a new closed form is one method for its model.
+Only the method changes. This is a smile of three options, by formula and by simulation:
 
-```@raw html
-<div class="fc-next">
-<a href="models/"><b>Models</b><span>The formula of each model, its parameters, rates and dividends.</span></a>
-<a href="mixture/"><b>The lognormal mixture</b><span>The theory: price, dynamics, arbitrage, and what each parameter does to the smile.</span></a>
-<a href="adding_a_model/"><b>Adding a model</b><span>One method, and the rules that keep it differentiable everywhere.</span></a>
-<a href="api/"><b>API reference</b><span>Every documented name.</span></a>
-</div>
+```@example home
+model = ShiftedProcess(mixture, -0.3)
+three = EuropeanOptionSmile(T, [80.0, 100.0, 120.0], [false, true, true])
+mc = MonteCarloConfiguration(2^14, 50; sampling = SobolMC())
+[pricer(model, und, rate, AnalyticMethod(), three) pricer(model, und, rate, mc, three)]
 ```
+
+So you can test a simulation against the formula, and then price with it a contract that has none.
+
+### A whole surface, and options that pay 1
+
+A surface has many maturities, and is priced in one call. An option that pays 1 if it ends in the money has a formula too:
+
+```@example home
+flags = [[false, true], [false, true]]
+surface = EuropeanOptionSurface([0.5, 1.0], [[90.0, 110.0], [80.0, 120.0]], flags)
+pricer(model, und, rate, AnalyticMethod(), surface)
+```
+
+```@example home
+pricer(model, und, rate, AnalyticMethod(), BinaryEuropeanOption(T, 100.0))
+```
+
+### Made for a calibration
+
+A formula has no noise, so an optimizer can follow it to the last digit. The prices can be differentiated in every parameter and in the market, with ForwardDiff, Zygote, Mooncake or Enzyme, on a CPU and on a GPU. [FinancialCalibrator.jl](https://rcalxrc08.github.io/FinancialCalibrator.jl/) takes `AnalyticMethod()` as its pricing method. [Derivatives, Float32 and GPUs](performance.md) helps you choose.
+
+## Is it for you?
+
+It is, if you price European or binary options and a smile with few parameters is enough: for a few maturities that are close, or one at a time. [The lognormal mixture](mixture.md#The-limit-of-the-model:-the-term-structure) says why one mixture does not fit a whole surface.
+
+For Heston and the models with jumps use [FinancialFFT.jl](https://rcalxrc08.github.io/FinancialFFT.jl/). For other contracts use [FinancialMonteCarlo.jl](https://rcalxrc08.github.io/FinancialMonteCarlo.jl/). If you want only the Black–Scholes formula, [FinancialToolbox.jl](https://rcalxrc08.github.io/FinancialToolbox.jl/) has it without the types of this package.
+
+## Where to go next
+
+- To write your model: [Choose a model](models.md)
+- To know what each parameter does, with the proofs: [The lognormal mixture](mixture.md)
+- With a formula of your own: [Add a model](adding_a_model.md)

@@ -1,12 +1,8 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Reference</span> Every documented name</p>
-```
-
 # API reference
 
-```@raw html
-</div>
+The exported name is `AnalyticMethod`. The others are public, and written with `FinancialClosedForms.` in front.
+
+```@index
 ```
 
 ## Module
@@ -30,9 +26,4 @@ FinancialClosedForms.quote_prices
 FinancialClosedForms.BlackScholesKernel
 FinancialClosedForms.LognormalMixtureKernel
 FinancialClosedForms.BinaryKernel
-```
-
-## Index
-
-```@index
 ```
