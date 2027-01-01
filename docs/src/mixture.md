@@ -1,15 +1,6 @@
-```@raw html
-<div class="fc-page-head">
-<p class="fc-kicker"><span>Theory</span> Prices, dynamics and smile</p>
-```
-
 # The lognormal mixture
 
-```@raw html
-<p class="fc-page-lede">Why the price of a shifted lognormal mixture is a sum of Black prices, why no static arbitrage is possible, which diffusion has these prices, and what each parameter does to the smile. Each result is checked
-with the package when this site is built.</p>
-</div>
-```
+The price of a shifted lognormal mixture is a sum of Black prices. This page proves it, and says why no static arbitrage is possible, which diffusion has these prices, and what each parameter does to the smile.
 
 The model is that of [Brigo and Mercurio](#References). In FinancialMonteCarlo it is `ShiftedProcess(LogNormalMixture(η, λ), α)`.
 

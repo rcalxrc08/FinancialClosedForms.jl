@@ -4,43 +4,34 @@
 [![Docs](https://img.shields.io/badge/docs-site-blue.svg)](https://rcalxrc08.github.io/FinancialClosedForms.jl/)
 [![codecov](https://codecov.io/gh/rcalxrc08/FinancialClosedForms.jl/branch/master/graph/badge.svg)](https://codecov.io/gh/rcalxrc08/FinancialClosedForms.jl)
 
-Closed-form prices of European options behind the `pricer` interface of
-[FinancialMonteCarlo.jl](https://github.com/rcalxrc08/FinancialMonteCarlo.jl): the same call prices a model by Monte
-Carlo, by Fourier methods ([FinancialFFT.jl](https://github.com/rcalxrc08/FinancialFFT.jl)) or, when it has one, by
-its closed form:
+FinancialClosedForms.jl gives the exact price of a European option in the models that have a formula: Black–Scholes, lognormal mixtures, and both with a shift. It is a method for the `pricer` of [FinancialMonteCarlo.jl](https://github.com/rcalxrc08/FinancialMonteCarlo.jl), so it takes the place of a simulation without another change in your code.
 
 ```julia
 using FinancialClosedForms, FinancialMonteCarlo
 
-und = Underlying(100.0, 0.02)                      # spot and dividend yield
-model = ShiftedProcess(LogNormalMixture((0.2, 0.3), (0.6,)), -0.1)
+und, rate = Underlying(100.0, 0.02), ZeroRate(0.01)                   # spot and dividend yield, rate
+model = ShiftedProcess(LogNormalMixture((0.2, 0.3), (0.6,)), -0.1)    # two volatilities, a weight, a shift
 smile = EuropeanOptionSmile(1.0, [80.0, 100.0, 120.0], [false, true, true])
 
-pricer(model, und, ZeroRate(0.01), AnalyticMethod(), smile)                 # closed form
-pricer(model, und, ZeroRate(0.01), MonteCarloConfiguration(2^14, 50), smile) # Monte Carlo of the same model
-
-plan = init(AnalyticMethod(), model, und, ZeroRate(0.01))                   # the same as a plan of FinancialMonteCarlo
-solve(plan, smile)
-solve(plan, BinaryEuropeanOption(1.0, 100.0))                               # cash or nothing, pays 1
+pricer(model, und, rate, AnalyticMethod(), smile)                     # the formula
+pricer(model, und, rate, MonteCarloConfiguration(2^14, 50), smile)    # a simulation of the same model
 ```
 
-Models: Black and Scholes, lognormal mixtures, and both shifted (`ShiftedProcess(model, α)`: the displaced diffusion
-and the shifted lognormal mixture of Brigo and Mercurio). The formulas come from
-[FinancialToolbox.jl](https://github.com/rcalxrc08/FinancialToolbox.jl).
+## Install
 
-- Generic in the number type: Float32 in, Float32 out; dual numbers; traced Reactant numbers.
-- Differentiable by ForwardDiff, Zygote, Mooncake and Enzyme.
-- On the GPU: `AnalyticMethod(; mode = CudaMode())`, or strikes in a `CuArray`, price a smile in one
-  broadcast, one thread per strike.
+You need Julia 1.11 or later. The package is in a registry of its own, which you add once:
 
-[FinancialCalibrator.jl](https://github.com/rcalxrc08/FinancialCalibrator.jl) calibrates with it.
-
-## Installation
-
-The package is registered in a private registry:
-
-```julia
-using Pkg
-Pkg.Registry.add(url = "https://github.com/rcalxrc08/LocalRegistry.git")
-Pkg.add("FinancialClosedForms")
+```julia-repl
+pkg> registry add https://github.com/rcalxrc08/LocalRegistry.git
+pkg> add FinancialClosedForms FinancialMonteCarlo
 ```
+
+## What it does
+
+- **Contracts:** European options and options that pay 1, alone, in a smile or in a surface
+- **Models:** [Choose a model](https://rcalxrc08.github.io/FinancialClosedForms.jl/models/) says what each parameter does, and [The lognormal mixture](https://rcalxrc08.github.io/FinancialClosedForms.jl/mixture/) proves it
+- **Derivatives:** in the parameters and in the market, with ForwardDiff, Zygote, Mooncake and Enzyme
+- **Float32 and GPUs:** `AnalyticMethod(; mode = CudaMode())`, or strikes in a `CuArray`. [Derivatives, Float32 and GPUs](https://rcalxrc08.github.io/FinancialClosedForms.jl/performance/)
+- **Your own formula**, with one method. [Add a model](https://rcalxrc08.github.io/FinancialClosedForms.jl/adding_a_model/)
+
+[FinancialCalibrator.jl](https://github.com/rcalxrc08/FinancialCalibrator.jl) fits these models to implied volatilities. The formulas come from [FinancialToolbox.jl](https://github.com/rcalxrc08/FinancialToolbox.jl), and [FinancialFFT.jl](https://github.com/rcalxrc08/FinancialFFT.jl) prices Heston and the models with jumps.

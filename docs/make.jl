@@ -8,5 +8,9 @@ end
 module DocumentationFormulas
 include(joinpath(@__DIR__, "formulas.jl"))
 end
-DocumentationFigures.smile_figures()
-makedocs(format = Documenter.HTML(prettyurls = get(ENV, "CI", nothing) == "true", canonical = "https://rcalxrc08.github.io/FinancialClosedForms.jl/", assets = ["assets/figures.css", "assets/style.css", "assets/site.css", "assets/home.css", "assets/theme.js", "assets/page.js"], edit_link = "master"), repo = Remotes.GitHub("rcalxrc08", "FinancialClosedForms.jl"), sitename = "FinancialClosedForms.jl", modules = [FinancialClosedForms], checkdocs = :exports, pages = ["Home" => "index.md", "Guides" => ["Models" => "models.md", "Adding a model" => "adding_a_model.md", "Performance" => "performance.md"], "Theory" => ["The lognormal mixture" => "mixture.md"], "Reference" => ["API" => "api.md"]])
+makedocs(format = Documenter.HTML(prettyurls = get(ENV, "CI", nothing) == "true", canonical = "https://rcalxrc08.github.io/FinancialClosedForms.jl/", assets = ["assets/figures.css", "assets/style.css", "assets/site.css", "assets/home.css", "assets/theme.js", "assets/page.js"], edit_link = "master"), repo = Remotes.GitHub("rcalxrc08", "FinancialClosedForms.jl"), sitename = "FinancialClosedForms.jl", modules = [FinancialClosedForms], checkdocs = :exports, pages = [
+    "Home" => "index.md",
+    "Guides" => ["Choose a model" => "models.md", "Derivatives, Float32 and GPUs" => "performance.md", "Add a model" => "adding_a_model.md"],
+    "Explanation" => ["The lognormal mixture" => "mixture.md"],
+    "Reference" => ["API" => "api.md"],
+])

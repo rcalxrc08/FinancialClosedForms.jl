@@ -23,9 +23,9 @@ function breeden_litzenberger_check()
         @assert price(k) ≈ pricer(model, und, ZeroRate(r), AnalyticMethod(), FinancialMonteCarlo.EuropeanOption(T, k)) rtol = 1e-12
         a, b = density(k), mixture_density(k)
         @assert a ≈ b rtol = 1e-9 "Breeden–Litzenberger at K = $k"
-        @sprintf("| %g | %.10e | %.10e | %.1e |", k, a, b, abs(a / b - 1))
+        @sprintf("| %g | %.10e | %.10e |", k, a, b)
     end
-    header = "| ``K`` | ``e^{rT}\\, \\partial^2_K C``, derived from the closed form | ``\\sum_j w_j\\, p_j(K - \\alpha F)``, the mixture of lognormal densities | relative difference |\n|:--|:--|:--|:--|"
+    header = "| ``K`` | ``e^{rT}\\, \\partial^2_K C``, derived from the closed form | ``\\sum_j w_j\\, p_j(K - \\alpha F)``, the mixture of lognormal densities |\n|:--|:--|:--|"
     return Markdown.parse(join([header; collect(rows)], "\n"))
 end
 
@@ -45,9 +45,9 @@ function dupire_check()
         @assert price(t, k) ≈ pricer(model, FinancialMonteCarlo.Underlying(F), ZeroRate(0.0), AnalyticMethod(), FinancialMonteCarlo.EuropeanOption(t, k)) rtol = 1e-12
         a, b = local_variance(t, k), FinancialMonteCarlo.lnm_local_variance(log(k / F), t, η, logw)
         @assert a ≈ b rtol = 1e-10 "Dupire at T = $t, K = $k"
-        @sprintf("| %g | %g | %.12f | %.12f | %.1e |", t, k, sqrt(a), sqrt(b), abs(a / b - 1))
+        @sprintf("| %g years, %g | %.10f | %.10f |", t, k, sqrt(a), sqrt(b))
     end
-    header = "| ``T`` | ``K`` | ``\\sigma(T, K)``, Dupire on the closed form | ``\\sigma(T, K)``, simulated | relative difference of the variances |\n|:--|:--|:--|:--|:--|"
+    header = "| ``T`` and ``K`` | ``\\sigma(T, K)`` from the closed form | ``\\sigma(T, K)`` in the simulation |\n|:--|:--|:--|"
     return Markdown.parse(join([header; collect(rows)], "\n"))
 end
 
