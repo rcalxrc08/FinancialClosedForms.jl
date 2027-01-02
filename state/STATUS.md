@@ -5,6 +5,8 @@ an agent reads first._ Updated: 2027-01-02
 
 ## Current focus
 
+The benchmark suite (2027-01-02, D-014): the surface of a calibration on a plan, Enzyme and the second derivatives have a row; the rows that always moved together are gone.
+
 Documentation redesigned (2027-01-01, #30): which model to choose and what each parameter does to a smile on the page of the models, the mathematics on its own page. The choices are in `references/docs_design.md`. The personal website links this package since 2027-01-02. Code: nothing unreleased.
 
 0.1.12 (2026-12-31), #27, D-013: one reverse rule for the mixtures, with the choice of the formula inside, which Zygote saw as a branch that made the whole gradient dynamic; a Mooncake rule for the numbers of the maturities spread over the
