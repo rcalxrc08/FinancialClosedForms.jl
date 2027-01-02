@@ -37,7 +37,7 @@ function add_gradients!(group, f, x)
     group["ForwardDiff"] = @benchmarkable ForwardDiff.gradient($f, $x)
     group["Zygote"] = @benchmarkable Zygote.gradient($f, $x)
     group["Mooncake"] = @benchmarkable Mooncake.value_and_gradient!!($(Mooncake.prepare_gradient_cache(f, x)), $f, $x)
-    group["Enzyme"] = @benchmarkable Enzyme.gradient(Enzyme.Reverse, $(Enzyme.Const(f)), $x)
+    group["Enzyme"] = @benchmarkable Enzyme.gradient($(Enzyme.set_runtime_activity(Enzyme.Reverse)), $(Enzyme.Const(f)), $x)
     return group
 end
 for (name, (model_of, x0)) in MODELS
@@ -55,6 +55,7 @@ for (name, (model_of, x0)) in MODELS
     SUITE["surface"][name]["ForwardDiff, second derivatives"] = @benchmarkable ForwardDiff.hessian($total, $([x0; 100.0]))
 
     one_smile = smile(Float64, 100)
-    weighted(x) = sum(range(1.0, 2.0; length = 100) .* pricer(model_of(x), Underlying(x[end], 0.02), ZeroRate(0.01), AnalyticMethod(), one_smile))
+    weights = collect(range(1.0, 2.0; length = 100))
+    weighted(x) = sum(weights .* pricer(model_of(x), Underlying(x[end], 0.02), ZeroRate(0.01), AnalyticMethod(), one_smile))
     add_gradients!(SUITE["gradients"][name], weighted, [x0; 100.0])
 end
