@@ -155,3 +155,9 @@ _Why things are the way they are._ (Layer 3 reference: one entry per decision, n
 - **Alternatives:** no choice, always the broadcasts: 2 to 3 times slower with Mooncake for few quotes, slower prices below 32; `Val` from a constant function: half of the gain; the choice kept in the plan: `pricer` without a plan would not have it.
 - **Consequences:** a change of the formula of the mixtures changes its rule too; the tests compare both with ForwardDiff on both sides of the threshold and below the shift. Mooncake and Enzyme differentiate the code, not the rule.
 - **Status:** active
+
+## D-014 (2027-01-02) The benchmark suite: the surface of a calibration, and no row for the mixture without a shift
+
+- **Decision:** Black–Scholes and the shifted mixture only. New: cash-or-nothing options, the plan, Mooncake and Enzyme on a surface, second derivatives. Gone: the mixture without a shift, the smile of 100 strikes next to that of 1000.
+- **Why:** the mixture runs the same kernel with and without the shift, and 24 of the 45 rows always moved together on the past pull requests. What a calibration calls, a surface on a plan, had no row.
+- **Status:** active
